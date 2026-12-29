@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it."
+title: "Does a multi-model debate team beat a single model on small coding tasks? A pilot study of dtv8"
+type: report
+license: MIT
+version: "report-v0.1"
+date-released: "2026-12-28"
+authors:
+  - family-names: Genc
+    given-names: Murat A.
+  - name: "Claude (Anthropic, Claude Opus 5.5, claude-opus-5-5)"
+  - name: "Grok (xAI, Grok 4.7, grok-4.7)"
+  - name: "Gemini (Google, Gemini helium-high, gemini-helium-high)"

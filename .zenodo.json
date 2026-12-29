@@ -1,0 +1,16 @@
+{
+  "title": "Does a multi-model debate team beat a single model on small coding tasks? A pilot study of dtv8",
+  "upload_type": "publication",
+  "publication_type": "technicalnote",
+  "description": "Technical report v0.1 (pilot study) with code and data. Pre-registered comparison of dtv8, an open-source multi-vendor LLM debate-and-build team, against single Claude Sonnet and single Grok 4.7 calls on 10 randomly drawn OpenAI HumanEval problems graded with the official hidden tests: pass rate, wall time, model calls and prompt/output volume. PDF: paper/paper.pdf. Protocol: PREREGISTRATION.md.",
+  "creators": [
+    {"name": "Genc, Murat A."},
+    {"name": "Claude (Anthropic, Claude Opus 5.5, claude-opus-5-5)"},
+    {"name": "Grok (xAI, Grok 4.7, grok-4.7)"},
+    {"name": "Gemini (Google, Gemini helium-high, gemini-helium-high)"}
+  ],
+  "license": "MIT",
+  "keywords": ["multi-agent systems", "large language models", "multi-agent debate", "code generation", "HumanEval", "evaluation"],
+  "related_identifiers": [{"identifier": "10.5281/zenodo.25709067", "relation": "references", "scheme": "doi"}],
+  "access_right": "open"
+}
