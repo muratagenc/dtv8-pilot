@@ -47,7 +47,7 @@ def run(dtv8: Path, work: Path, task: dict, arm: str, out: Path, home: Path) -> 
         res = {"parse_error": p.stdout[-400:]}
     new = sorted(n for n in {p.name for p in (home / "sessions").glob("*")} - before)
     raw = out.parent / "raw"
-    raw.mkdir(exist_ok=True)
+    raw.mkdir(parents=True, exist_ok=True)
     stats, sidecar_rows, lang_notes = {}, [], []
     for n in new:
         src = home / "sessions" / n

@@ -85,3 +85,7 @@ calls, which can hide small effects at n = 6.
      Every real turn must still come out shorter than its English source or it stays English.
   dtv8 stays at 7cdfbb9. Tasks, roster, order, endpoints, analysis and gain rule are unchanged. All 18 runs are
   re-run from the start.
+- 2026-12-29 02:39 (v2): the runner crashed right after the first v2 run (T1 english, session 20261229-021810, finished)
+  because e1/results/raw did not exist (results/ had been moved to results-aborted-v1). Bookkeeping only; the run's
+  row was not written, so it is listed as "crashed (runner)" and T1 english is re-run once, as registered. Fixed:
+  the runner creates results/raw with parents.
