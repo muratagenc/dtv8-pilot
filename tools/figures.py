@@ -2,13 +2,13 @@
 import json, statistics
 from pathlib import Path
 HERE = Path(__file__).resolve().parents[1]
-ARMS = [("S1", "Single Claude Sonnet"), ("S2", "Single Grok 4.7"), ("T", "dtv8 team (6 models)")]
-COL = {"S1": "#4C78A8", "S2": "#F58518", "T": "#54A24B"}
+ARMS = [("S1", "Single Sonnet"), ("S2", "Single Grok 4.7"), ("T", "Team, open tools"), ("TC", "Team, closed book")]
+COL = {"S1": "#4C78A8", "S2": "#F58518", "T": "#B0B0B0", "TC": "#54A24B"}
 
 
 def bar_svg(title, ylabel, vals, fmt, ymax=None, log=False):
     import math
-    W, H, L, B, T = 560, 320, 70, 50, 40
+    W, H, L, B, T = 640, 320, 70, 50, 40
     ymax = ymax or max(v for _, v in vals) * 1.15 or 1
     f = (lambda v: math.log10(max(v, 1)) / math.log10(ymax)) if log else (lambda v: v / ymax)
     bw = (W - L - 30) / len(vals)
@@ -31,8 +31,8 @@ def main():
     by = {a: xs for a, xs in by.items() if xs}
     d = HERE / "paper/figures"
     d.mkdir(parents=True, exist_ok=True)
-    (d / "fig1-pass.svg").write_text(bar_svg("Tasks solved (hidden HumanEval tests, n=10)", "tasks passed",
-        [(a, sum(x["pass"] for x in xs)) for a, xs in by.items()], lambda v: f"{v}/10", ymax=10))
+    (d / "fig1-pass.svg").write_text(bar_svg("Tasks solved, hidden tests (n=10; open-tools team left out)", "tasks passed",
+        [(a, sum(x["pass"] for x in xs)) for a, xs in by.items() if a != "T"], lambda v: f"{v}/10", ymax=10))
     (d / "fig2-time.svg").write_text(bar_svg("Median wall time per task (log scale)", "seconds",
         [(a, statistics.median(x["secs"] for x in xs)) for a, xs in by.items()], lambda v: f"{v:.0f} s",
         ymax=max(statistics.median(x["secs"] for x in xs) for xs in by.values()) * 2, log=True))

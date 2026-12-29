@@ -1,0 +1,1262 @@
+[
+ {
+  "arm": "S1",
+  "task": "HumanEval/23",
+  "secs": 7.2,
+  "pass": true,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 2457,
+   "cache_read_input_tokens": 649,
+   "output_tokens": 85
+  },
+  "err": null,
+  "rc": null,
+  "calls": 1,
+  "prompt_bytes": 349,
+  "output_bytes": 202
+ },
+ {
+  "arm": "S1",
+  "task": "HumanEval/35",
+  "secs": 7.6,
+  "pass": true,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 678,
+   "cache_read_input_tokens": 2463,
+   "output_tokens": 127
+  },
+  "err": null,
+  "rc": null,
+  "calls": 1,
+  "prompt_bytes": 401,
+  "output_bytes": 261
+ },
+ {
+  "arm": "S1",
+  "task": "HumanEval/96",
+  "secs": 6.7,
+  "pass": true,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 763,
+   "cache_read_input_tokens": 2463,
+   "output_tokens": 162
+  },
+  "err": null,
+  "rc": null,
+  "calls": 1,
+  "prompt_bytes": 612,
+  "output_bytes": 383
+ },
+ {
+  "arm": "S1",
+  "task": "HumanEval/105",
+  "secs": 3.7,
+  "pass": true,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 948,
+   "cache_read_input_tokens": 2463,
+   "output_tokens": 220
+  },
+  "err": null,
+  "rc": null,
+  "calls": 1,
+  "prompt_bytes": 1025,
+  "output_bytes": 499
+ },
+ {
+  "arm": "S1",
+  "task": "HumanEval/106",
+  "secs": 6.4,
+  "pass": true,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 744,
+   "cache_read_input_tokens": 2463,
+   "output_tokens": 236
+  },
+  "err": null,
+  "rc": null,
+  "calls": 1,
+  "prompt_bytes": 616,
+  "output_bytes": 603
+ },
+ {
+  "arm": "S1",
+  "task": "HumanEval/123",
+  "secs": 8.4,
+  "pass": true,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 894,
+   "cache_read_input_tokens": 2463,
+   "output_tokens": 401
+  },
+  "err": null,
+  "rc": null,
+  "calls": 1,
+  "prompt_bytes": 1059,
+  "output_bytes": 1066
+ },
+ {
+  "arm": "S1",
+  "task": "HumanEval/125",
+  "secs": 7.3,
+  "pass": true,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 783,
+   "cache_read_input_tokens": 2463,
+   "output_tokens": 294
+  },
+  "err": null,
+  "rc": null,
+  "calls": 1,
+  "prompt_bytes": 710,
+  "output_bytes": 690
+ },
+ {
+  "arm": "S1",
+  "task": "HumanEval/128",
+  "secs": 4.7,
+  "pass": true,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 746,
+   "cache_read_input_tokens": 2463,
+   "output_tokens": 251
+  },
+  "err": null,
+  "rc": null,
+  "calls": 1,
+  "prompt_bytes": 603,
+  "output_bytes": 582
+ },
+ {
+  "arm": "S1",
+  "task": "HumanEval/132",
+  "secs": 8.1,
+  "pass": true,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 781,
+   "cache_read_input_tokens": 2463,
+   "output_tokens": 322
+  },
+  "err": null,
+  "rc": null,
+  "calls": 1,
+  "prompt_bytes": 700,
+  "output_bytes": 785
+ },
+ {
+  "arm": "S1",
+  "task": "HumanEval/158",
+  "secs": 6.5,
+  "pass": true,
+  "usage": {
+   "input_tokens": 2,
+   "cache_creation_input_tokens": 758,
+   "cache_read_input_tokens": 2463,
+   "output_tokens": 211
+  },
+  "err": null,
+  "rc": null,
+  "calls": 1,
+  "prompt_bytes": 681,
+  "output_bytes": 554
+ },
+ {
+  "arm": "S2",
+  "task": "HumanEval/23",
+  "secs": 45.7,
+  "pass": true,
+  "usage": {
+   "chars_in": 349,
+   "chars_out": 246
+  },
+  "err": null,
+  "rc": null,
+  "calls": 1,
+  "prompt_bytes": 349,
+  "output_bytes": 154
+ },
+ {
+  "arm": "S2",
+  "task": "HumanEval/35",
+  "secs": 38.8,
+  "pass": true,
+  "usage": {
+   "chars_in": 401,
+   "chars_out": 415
+  },
+  "err": null,
+  "rc": null,
+  "calls": 1,
+  "prompt_bytes": 401,
+  "output_bytes": 201
+ },
+ {
+  "arm": "S2",
+  "task": "HumanEval/96",
+  "secs": 41.9,
+  "pass": true,
+  "usage": {
+   "chars_in": 612,
+   "chars_out": 795
+  },
+  "err": null,
+  "rc": null,
+  "calls": 1,
+  "prompt_bytes": 612,
+  "output_bytes": 682
+ },
+ {
+  "arm": "S2",
+  "task": "HumanEval/105",
+  "secs": 37.5,
+  "pass": true,
+  "usage": {
+   "chars_in": 1025,
+   "chars_out": 1219
+  },
+  "err": null,
+  "rc": null,
+  "calls": 1,
+  "prompt_bytes": 1025,
+  "output_bytes": 1121
+ },
+ {
+  "arm": "S2",
+  "task": "HumanEval/106",
+  "secs": 32.4,
+  "pass": true,
+  "usage": {
+   "chars_in": 616,
+   "chars_out": 904
+  },
+  "err": null,
+  "rc": null,
+  "calls": 1,
+  "prompt_bytes": 616,
+  "output_bytes": 676
+ },
+ {
+  "arm": "S2",
+  "task": "HumanEval/123",
+  "secs": 51.6,
+  "pass": true,
+  "usage": {
+   "chars_in": 1059,
+   "chars_out": 1262
+  },
+  "err": null,
+  "rc": null,
+  "calls": 1,
+  "prompt_bytes": 1059,
+  "output_bytes": 1066
+ },
+ {
+  "arm": "S2",
+  "task": "HumanEval/125",
+  "secs": 81.7,
+  "pass": true,
+  "usage": {
+   "chars_in": 706,
+   "chars_out": 1094
+  },
+  "err": null,
+  "rc": null,
+  "calls": 1,
+  "prompt_bytes": 710,
+  "output_bytes": 695
+ },
+ {
+  "arm": "S2",
+  "task": "HumanEval/128",
+  "secs": 37.2,
+  "pass": true,
+  "usage": {
+   "chars_in": 603,
+   "chars_out": 850
+  },
+  "err": null,
+  "rc": null,
+  "calls": 1,
+  "prompt_bytes": 603,
+  "output_bytes": 665
+ },
+ {
+  "arm": "S2",
+  "task": "HumanEval/132",
+  "secs": 69.4,
+  "pass": true,
+  "usage": {
+   "chars_in": 688,
+   "chars_out": 899
+  },
+  "err": null,
+  "rc": null,
+  "calls": 1,
+  "prompt_bytes": 700,
+  "output_bytes": 810
+ },
+ {
+  "arm": "S2",
+  "task": "HumanEval/158",
+  "secs": 50.4,
+  "pass": true,
+  "usage": {
+   "chars_in": 681,
+   "chars_out": 771
+  },
+  "err": null,
+  "rc": null,
+  "calls": 1,
+  "prompt_bytes": 681,
+  "output_bytes": 528
+ },
+ {
+  "arm": "T",
+  "task": "HumanEval/35",
+  "secs": 369.6,
+  "pass": true,
+  "usage": null,
+  "err": null,
+  "rc": 0,
+  "calls": 8,
+  "prompt_bytes": 80259,
+  "output_bytes": 24230,
+  "members": {
+   "opus": {
+    "calls": 1,
+    "prompt_bytes": 3430,
+    "output_bytes": 0
+   },
+   "sonnet": {
+    "calls": 1,
+    "prompt_bytes": 3405,
+    "output_bytes": 2015
+   },
+   "gemini": {
+    "calls": 1,
+    "prompt_bytes": 3498,
+    "output_bytes": 2329
+   },
+   "deepseek": {
+    "calls": 1,
+    "prompt_bytes": 3693,
+    "output_bytes": 1823
+   },
+   "grok-4.6": {
+    "calls": 1,
+    "prompt_bytes": 3422,
+    "output_bytes": 2103
+   },
+   "grok": {
+    "calls": 3,
+    "prompt_bytes": 62811,
+    "output_bytes": 15960
+   }
+  },
+  "dtv8_ok": true,
+  "built": true,
+  "error": null
+ },
+ {
+  "arm": "T",
+  "task": "HumanEval/23",
+  "secs": 480.8,
+  "pass": true,
+  "usage": null,
+  "err": null,
+  "rc": 0,
+  "calls": 10,
+  "prompt_bytes": 90596,
+  "output_bytes": 14942,
+  "members": {
+   "opus": {
+    "calls": 2,
+    "prompt_bytes": 17331,
+    "output_bytes": 0
+   },
+   "sonnet": {
+    "calls": 2,
+    "prompt_bytes": 17252,
+    "output_bytes": 4879
+   },
+   "gemini": {
+    "calls": 1,
+    "prompt_bytes": 3498,
+    "output_bytes": 2414
+   },
+   "deepseek": {
+    "calls": 1,
+    "prompt_bytes": 3641,
+    "output_bytes": 1498
+   },
+   "grok-4.6": {
+    "calls": 1,
+    "prompt_bytes": 3422,
+    "output_bytes": 2375
+   },
+   "grok": {
+    "calls": 3,
+    "prompt_bytes": 45452,
+    "output_bytes": 3776
+   }
+  },
+  "dtv8_ok": true,
+  "built": true,
+  "error": null
+ },
+ {
+  "arm": "T",
+  "task": "HumanEval/96",
+  "secs": 480.9,
+  "pass": true,
+  "usage": null,
+  "err": null,
+  "rc": 0,
+  "calls": 8,
+  "prompt_bytes": 83005,
+  "output_bytes": 25693,
+  "members": {
+   "opus": {
+    "calls": 1,
+    "prompt_bytes": 3430,
+    "output_bytes": 0
+   },
+   "sonnet": {
+    "calls": 1,
+    "prompt_bytes": 3405,
+    "output_bytes": 2054
+   },
+   "gemini": {
+    "calls": 1,
+    "prompt_bytes": 3498,
+    "output_bytes": 2582
+   },
+   "deepseek": {
+    "calls": 1,
+    "prompt_bytes": 3904,
+    "output_bytes": 1488
+   },
+   "grok-4.6": {
+    "calls": 1,
+    "prompt_bytes": 3422,
+    "output_bytes": 2722
+   },
+   "grok": {
+    "calls": 3,
+    "prompt_bytes": 65346,
+    "output_bytes": 16847
+   }
+  },
+  "dtv8_ok": true,
+  "built": true,
+  "error": null
+ },
+ {
+  "arm": "T",
+  "task": "HumanEval/105",
+  "secs": 454.1,
+  "pass": true,
+  "usage": null,
+  "err": null,
+  "rc": 0,
+  "calls": 10,
+  "prompt_bytes": 99752,
+  "output_bytes": 19250,
+  "members": {
+   "opus": {
+    "calls": 2,
+    "prompt_bytes": 18615,
+    "output_bytes": 0
+   },
+   "sonnet": {
+    "calls": 2,
+    "prompt_bytes": 18536,
+    "output_bytes": 6169
+   },
+   "gemini": {
+    "calls": 1,
+    "prompt_bytes": 3500,
+    "output_bytes": 2768
+   },
+   "deepseek": {
+    "calls": 1,
+    "prompt_bytes": 4319,
+    "output_bytes": 2094
+   },
+   "grok-4.6": {
+    "calls": 1,
+    "prompt_bytes": 3424,
+    "output_bytes": 2357
+   },
+   "grok": {
+    "calls": 3,
+    "prompt_bytes": 51358,
+    "output_bytes": 5862
+   }
+  },
+  "dtv8_ok": true,
+  "built": true,
+  "error": null
+ },
+ {
+  "arm": "T",
+  "task": "HumanEval/106",
+  "secs": 400.1,
+  "pass": true,
+  "usage": null,
+  "err": null,
+  "rc": 0,
+  "calls": 8,
+  "prompt_bytes": 77933,
+  "output_bytes": 24011,
+  "members": {
+   "opus": {
+    "calls": 1,
+    "prompt_bytes": 3432,
+    "output_bytes": 0
+   },
+   "sonnet": {
+    "calls": 1,
+    "prompt_bytes": 3407,
+    "output_bytes": 1973
+   },
+   "gemini": {
+    "calls": 1,
+    "prompt_bytes": 3500,
+    "output_bytes": 2218
+   },
+   "deepseek": {
+    "calls": 1,
+    "prompt_bytes": 3910,
+    "output_bytes": 1667
+   },
+   "grok-4.6": {
+    "calls": 1,
+    "prompt_bytes": 3424,
+    "output_bytes": 2668
+   },
+   "grok": {
+    "calls": 3,
+    "prompt_bytes": 60260,
+    "output_bytes": 15485
+   }
+  },
+  "dtv8_ok": true,
+  "built": true,
+  "error": null
+ },
+ {
+  "arm": "T",
+  "task": "HumanEval/128",
+  "secs": 376.4,
+  "pass": true,
+  "usage": null,
+  "err": null,
+  "rc": 0,
+  "calls": 8,
+  "prompt_bytes": 83169,
+  "output_bytes": 24987,
+  "members": {
+   "opus": {
+    "calls": 1,
+    "prompt_bytes": 3432,
+    "output_bytes": 0
+   },
+   "sonnet": {
+    "calls": 1,
+    "prompt_bytes": 3407,
+    "output_bytes": 1859
+   },
+   "gemini": {
+    "calls": 1,
+    "prompt_bytes": 3500,
+    "output_bytes": 2475
+   },
+   "deepseek": {
+    "calls": 1,
+    "prompt_bytes": 3897,
+    "output_bytes": 1928
+   },
+   "grok-4.6": {
+    "calls": 1,
+    "prompt_bytes": 3424,
+    "output_bytes": 2663
+   },
+   "grok": {
+    "calls": 3,
+    "prompt_bytes": 65509,
+    "output_bytes": 16062
+   }
+  },
+  "dtv8_ok": true,
+  "built": true,
+  "error": null
+ },
+ {
+  "arm": "T",
+  "task": "HumanEval/123",
+  "secs": 925.5,
+  "pass": true,
+  "usage": null,
+  "err": null,
+  "rc": 0,
+  "calls": 11,
+  "prompt_bytes": 112378,
+  "output_bytes": 18476,
+  "members": {
+   "opus": {
+    "calls": 2,
+    "prompt_bytes": 18184,
+    "output_bytes": 0
+   },
+   "sonnet": {
+    "calls": 2,
+    "prompt_bytes": 18105,
+    "output_bytes": 6197
+   },
+   "gemini": {
+    "calls": 1,
+    "prompt_bytes": 3500,
+    "output_bytes": 2711
+   },
+   "deepseek": {
+    "calls": 1,
+    "prompt_bytes": 4353,
+    "output_bytes": 1849
+   },
+   "grok-4.6": {
+    "calls": 1,
+    "prompt_bytes": 3424,
+    "output_bytes": 2565
+   },
+   "grok": {
+    "calls": 4,
+    "prompt_bytes": 64812,
+    "output_bytes": 5154
+   }
+  },
+  "dtv8_ok": true,
+  "built": true,
+  "error": null
+ },
+ {
+  "arm": "T",
+  "task": "HumanEval/125",
+  "secs": 615.2,
+  "pass": true,
+  "usage": null,
+  "err": null,
+  "rc": 0,
+  "calls": 10,
+  "prompt_bytes": 99743,
+  "output_bytes": 18866,
+  "members": {
+   "opus": {
+    "calls": 2,
+    "prompt_bytes": 18467,
+    "output_bytes": 0
+   },
+   "sonnet": {
+    "calls": 2,
+    "prompt_bytes": 18388,
+    "output_bytes": 6792
+   },
+   "gemini": {
+    "calls": 1,
+    "prompt_bytes": 3500,
+    "output_bytes": 2639
+   },
+   "deepseek": {
+    "calls": 1,
+    "prompt_bytes": 4004,
+    "output_bytes": 2055
+   },
+   "grok-4.6": {
+    "calls": 1,
+    "prompt_bytes": 3424,
+    "output_bytes": 2327
+   },
+   "grok": {
+    "calls": 3,
+    "prompt_bytes": 51960,
+    "output_bytes": 5053
+   }
+  },
+  "dtv8_ok": true,
+  "built": true,
+  "error": null
+ },
+ {
+  "arm": "T",
+  "task": "HumanEval/158",
+  "secs": 286.0,
+  "pass": true,
+  "usage": null,
+  "err": null,
+  "rc": 0,
+  "calls": 10,
+  "prompt_bytes": 99117,
+  "output_bytes": 18112,
+  "members": {
+   "opus": {
+    "calls": 2,
+    "prompt_bytes": 18553,
+    "output_bytes": 0
+   },
+   "sonnet": {
+    "calls": 2,
+    "prompt_bytes": 18474,
+    "output_bytes": 6501
+   },
+   "gemini": {
+    "calls": 1,
+    "prompt_bytes": 3500,
+    "output_bytes": 2467
+   },
+   "deepseek": {
+    "calls": 1,
+    "prompt_bytes": 3975,
+    "output_bytes": 1970
+   },
+   "grok-4.6": {
+    "calls": 1,
+    "prompt_bytes": 3424,
+    "output_bytes": 2398
+   },
+   "grok": {
+    "calls": 3,
+    "prompt_bytes": 51191,
+    "output_bytes": 4776
+   }
+  },
+  "dtv8_ok": true,
+  "built": true,
+  "error": null
+ },
+ {
+  "arm": "T",
+  "task": "HumanEval/132",
+  "secs": 550.0,
+  "pass": true,
+  "usage": null,
+  "err": null,
+  "rc": 0,
+  "calls": 10,
+  "prompt_bytes": 100556,
+  "output_bytes": 18057,
+  "members": {
+   "opus": {
+    "calls": 2,
+    "prompt_bytes": 18821,
+    "output_bytes": 0
+   },
+   "sonnet": {
+    "calls": 2,
+    "prompt_bytes": 18742,
+    "output_bytes": 6519
+   },
+   "gemini": {
+    "calls": 1,
+    "prompt_bytes": 3500,
+    "output_bytes": 2599
+   },
+   "deepseek": {
+    "calls": 1,
+    "prompt_bytes": 3994,
+    "output_bytes": 1971
+   },
+   "grok-4.6": {
+    "calls": 1,
+    "prompt_bytes": 3424,
+    "output_bytes": 2494
+   },
+   "grok": {
+    "calls": 3,
+    "prompt_bytes": 52075,
+    "output_bytes": 4474
+   }
+  },
+  "dtv8_ok": true,
+  "built": true,
+  "error": null
+ },
+ {
+  "arm": "TC",
+  "task": "HumanEval/106",
+  "secs": 266.8,
+  "pass": true,
+  "usage": null,
+  "err": null,
+  "rc": 0,
+  "calls": 8,
+  "prompt_bytes": 72315,
+  "output_bytes": 19193,
+  "members": {
+   "opus": {
+    "calls": 1,
+    "prompt_bytes": 3568,
+    "output_bytes": 0
+   },
+   "sonnet": {
+    "calls": 1,
+    "prompt_bytes": 3543,
+    "output_bytes": 2051
+   },
+   "gemini": {
+    "calls": 1,
+    "prompt_bytes": 3636,
+    "output_bytes": 2126
+   },
+   "deepseek": {
+    "calls": 1,
+    "prompt_bytes": 4046,
+    "output_bytes": 1728
+   },
+   "grok-4.6": {
+    "calls": 1,
+    "prompt_bytes": 3560,
+    "output_bytes": 1769
+   },
+   "grok": {
+    "calls": 3,
+    "prompt_bytes": 53962,
+    "output_bytes": 11519
+   }
+  },
+  "dtv8_ok": true,
+  "built": true,
+  "error": null
+ },
+ {
+  "arm": "TC",
+  "task": "HumanEval/123",
+  "secs": 310.6,
+  "pass": true,
+  "usage": null,
+  "err": null,
+  "rc": 0,
+  "calls": 8,
+  "prompt_bytes": 76098,
+  "output_bytes": 21162,
+  "members": {
+   "opus": {
+    "calls": 1,
+    "prompt_bytes": 3568,
+    "output_bytes": 0
+   },
+   "sonnet": {
+    "calls": 1,
+    "prompt_bytes": 3543,
+    "output_bytes": 2161
+   },
+   "gemini": {
+    "calls": 1,
+    "prompt_bytes": 3636,
+    "output_bytes": 2442
+   },
+   "deepseek": {
+    "calls": 1,
+    "prompt_bytes": 4489,
+    "output_bytes": 1803
+   },
+   "grok-4.6": {
+    "calls": 1,
+    "prompt_bytes": 3560,
+    "output_bytes": 1872
+   },
+   "grok": {
+    "calls": 3,
+    "prompt_bytes": 57302,
+    "output_bytes": 12884
+   }
+  },
+  "dtv8_ok": true,
+  "built": true,
+  "error": null
+ },
+ {
+  "arm": "TC",
+  "task": "HumanEval/125",
+  "secs": 270.1,
+  "pass": true,
+  "usage": null,
+  "err": null,
+  "rc": 0,
+  "calls": 8,
+  "prompt_bytes": 80485,
+  "output_bytes": 25681,
+  "members": {
+   "opus": {
+    "calls": 1,
+    "prompt_bytes": 3568,
+    "output_bytes": 0
+   },
+   "sonnet": {
+    "calls": 1,
+    "prompt_bytes": 3543,
+    "output_bytes": 2616
+   },
+   "gemini": {
+    "calls": 1,
+    "prompt_bytes": 3636,
+    "output_bytes": 2293
+   },
+   "deepseek": {
+    "calls": 1,
+    "prompt_bytes": 4140,
+    "output_bytes": 1943
+   },
+   "grok-4.6": {
+    "calls": 1,
+    "prompt_bytes": 3560,
+    "output_bytes": 1952
+   },
+   "grok": {
+    "calls": 3,
+    "prompt_bytes": 62038,
+    "output_bytes": 16877
+   }
+  },
+  "dtv8_ok": true,
+  "built": true,
+  "error": null
+ },
+ {
+  "arm": "TC",
+  "task": "HumanEval/105",
+  "secs": 556.0,
+  "pass": true,
+  "usage": null,
+  "err": null,
+  "rc": 0,
+  "calls": 9,
+  "prompt_bytes": 86741,
+  "output_bytes": 24494,
+  "members": {
+   "opus": {
+    "calls": 1,
+    "prompt_bytes": 3568,
+    "output_bytes": 0
+   },
+   "sonnet": {
+    "calls": 1,
+    "prompt_bytes": 3543,
+    "output_bytes": 2229
+   },
+   "gemini": {
+    "calls": 1,
+    "prompt_bytes": 3636,
+    "output_bytes": 2605
+   },
+   "deepseek": {
+    "calls": 2,
+    "prompt_bytes": 8910,
+    "output_bytes": 1959
+   },
+   "grok-4.6": {
+    "calls": 1,
+    "prompt_bytes": 3560,
+    "output_bytes": 2317
+   },
+   "grok": {
+    "calls": 3,
+    "prompt_bytes": 63524,
+    "output_bytes": 15384
+   }
+  },
+  "dtv8_ok": true,
+  "built": true,
+  "error": null
+ },
+ {
+  "arm": "TC",
+  "task": "HumanEval/128",
+  "secs": 268.4,
+  "pass": true,
+  "usage": null,
+  "err": null,
+  "rc": 0,
+  "calls": 8,
+  "prompt_bytes": 83662,
+  "output_bytes": 25714,
+  "members": {
+   "opus": {
+    "calls": 1,
+    "prompt_bytes": 3568,
+    "output_bytes": 0
+   },
+   "sonnet": {
+    "calls": 1,
+    "prompt_bytes": 3543,
+    "output_bytes": 2204
+   },
+   "gemini": {
+    "calls": 1,
+    "prompt_bytes": 3636,
+    "output_bytes": 2469
+   },
+   "deepseek": {
+    "calls": 1,
+    "prompt_bytes": 4033,
+    "output_bytes": 1589
+   },
+   "grok-4.6": {
+    "calls": 1,
+    "prompt_bytes": 3560,
+    "output_bytes": 1961
+   },
+   "grok": {
+    "calls": 3,
+    "prompt_bytes": 65322,
+    "output_bytes": 17491
+   }
+  },
+  "dtv8_ok": true,
+  "built": true,
+  "error": null
+ },
+ {
+  "arm": "TC",
+  "task": "HumanEval/23",
+  "secs": 207.9,
+  "pass": true,
+  "usage": null,
+  "err": null,
+  "rc": 0,
+  "calls": 8,
+  "prompt_bytes": 73972,
+  "output_bytes": 20487,
+  "members": {
+   "opus": {
+    "calls": 1,
+    "prompt_bytes": 3566,
+    "output_bytes": 0
+   },
+   "sonnet": {
+    "calls": 1,
+    "prompt_bytes": 3541,
+    "output_bytes": 1878
+   },
+   "gemini": {
+    "calls": 1,
+    "prompt_bytes": 3634,
+    "output_bytes": 2086
+   },
+   "deepseek": {
+    "calls": 1,
+    "prompt_bytes": 3777,
+    "output_bytes": 1760
+   },
+   "grok-4.6": {
+    "calls": 1,
+    "prompt_bytes": 3558,
+    "output_bytes": 1720
+   },
+   "grok": {
+    "calls": 3,
+    "prompt_bytes": 55896,
+    "output_bytes": 13043
+   }
+  },
+  "dtv8_ok": true,
+  "built": true,
+  "error": null
+ },
+ {
+  "arm": "TC",
+  "task": "HumanEval/158",
+  "secs": 293.5,
+  "pass": true,
+  "usage": null,
+  "err": null,
+  "rc": 0,
+  "calls": 8,
+  "prompt_bytes": 76283,
+  "output_bytes": 21789,
+  "members": {
+   "opus": {
+    "calls": 1,
+    "prompt_bytes": 3568,
+    "output_bytes": 0
+   },
+   "sonnet": {
+    "calls": 1,
+    "prompt_bytes": 3543,
+    "output_bytes": 2579
+   },
+   "gemini": {
+    "calls": 1,
+    "prompt_bytes": 3636,
+    "output_bytes": 2663
+   },
+   "deepseek": {
+    "calls": 1,
+    "prompt_bytes": 4111,
+    "output_bytes": 1690
+   },
+   "grok-4.6": {
+    "calls": 1,
+    "prompt_bytes": 3560,
+    "output_bytes": 1956
+   },
+   "grok": {
+    "calls": 3,
+    "prompt_bytes": 57865,
+    "output_bytes": 12901
+   }
+  },
+  "dtv8_ok": true,
+  "built": true,
+  "error": null
+ },
+ {
+  "arm": "TC",
+  "task": "HumanEval/35",
+  "secs": 215.9,
+  "pass": true,
+  "usage": null,
+  "err": null,
+  "rc": 0,
+  "calls": 8,
+  "prompt_bytes": 75003,
+  "output_bytes": 21689,
+  "members": {
+   "opus": {
+    "calls": 1,
+    "prompt_bytes": 3566,
+    "output_bytes": 0
+   },
+   "sonnet": {
+    "calls": 1,
+    "prompt_bytes": 3541,
+    "output_bytes": 2144
+   },
+   "gemini": {
+    "calls": 1,
+    "prompt_bytes": 3634,
+    "output_bytes": 2564
+   },
+   "deepseek": {
+    "calls": 1,
+    "prompt_bytes": 3829,
+    "output_bytes": 1829
+   },
+   "grok-4.6": {
+    "calls": 1,
+    "prompt_bytes": 3558,
+    "output_bytes": 1696
+   },
+   "grok": {
+    "calls": 3,
+    "prompt_bytes": 56875,
+    "output_bytes": 13456
+   }
+  },
+  "dtv8_ok": true,
+  "built": true,
+  "error": null
+ },
+ {
+  "arm": "TC",
+  "task": "HumanEval/96",
+  "secs": 248.5,
+  "pass": true,
+  "usage": null,
+  "err": null,
+  "rc": 0,
+  "calls": 8,
+  "prompt_bytes": 76902,
+  "output_bytes": 22232,
+  "members": {
+   "opus": {
+    "calls": 1,
+    "prompt_bytes": 3566,
+    "output_bytes": 0
+   },
+   "sonnet": {
+    "calls": 1,
+    "prompt_bytes": 3541,
+    "output_bytes": 2071
+   },
+   "gemini": {
+    "calls": 1,
+    "prompt_bytes": 3634,
+    "output_bytes": 2320
+   },
+   "deepseek": {
+    "calls": 1,
+    "prompt_bytes": 4040,
+    "output_bytes": 2127
+   },
+   "grok-4.6": {
+    "calls": 1,
+    "prompt_bytes": 3558,
+    "output_bytes": 2227
+   },
+   "grok": {
+    "calls": 3,
+    "prompt_bytes": 58563,
+    "output_bytes": 13487
+   }
+  },
+  "dtv8_ok": true,
+  "built": true,
+  "error": null
+ },
+ {
+  "arm": "TC",
+  "task": "HumanEval/132",
+  "secs": 572.1,
+  "pass": true,
+  "usage": null,
+  "err": null,
+  "rc": 0,
+  "calls": 8,
+  "prompt_bytes": 82900,
+  "output_bytes": 24789,
+  "members": {
+   "opus": {
+    "calls": 1,
+    "prompt_bytes": 3568,
+    "output_bytes": 0
+   },
+   "sonnet": {
+    "calls": 1,
+    "prompt_bytes": 3543,
+    "output_bytes": 2088
+   },
+   "gemini": {
+    "calls": 1,
+    "prompt_bytes": 3636,
+    "output_bytes": 3208
+   },
+   "deepseek": {
+    "calls": 1,
+    "prompt_bytes": 4130,
+    "output_bytes": 1941
+   },
+   "grok-4.6": {
+    "calls": 1,
+    "prompt_bytes": 3560,
+    "output_bytes": 2191
+   },
+   "grok": {
+    "calls": 3,
+    "prompt_bytes": 64463,
+    "output_bytes": 15361
+   }
+  },
+  "dtv8_ok": true,
+  "built": true,
+  "error": null
+ }
+]

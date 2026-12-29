@@ -21,3 +21,13 @@ model, and what does it cost in wall time, model calls and tokens?
 - Claude Opus 5.5 (member "opus") failed every team call: its CLI account returned "issue with the selected model
   (claude-opus-5-5)". Not fixed during the runs (one attempt per task); reported in the paper. Answering team: Grok 4.7
   (leader/builder), Grok 4.6, Claude Sonnet, Gemini, DeepSeek.
+- TEST LEAKAGE (found after the runs, 21:52): the team members kept dtv8's normal talk-turn tools (read, search, web). In 9/10
+  team runs they referred to the HumanEval dataset file on this host (this study's own data/ folder), in 6/10 they report
+  running the official check(), in 6/10 they mention downloading the dataset. The rule "never shown to any arm" was broken
+  by the setup. The team's pass count is therefore NOT reported as an accuracy result; the leakage is reported as the main
+  finding. Single-model arms had tools off and are unaffected. A closed-book team rerun is the first item of v0.2.
+- CLOSED-BOOK RERUN (added after the leakage, before its results were known; runs 21:54-22:13 EST): arm TC = same 10
+  tasks, same team, separate dtv8 settings folder with WebSearch/WebFetch removed from every member command, HumanEval
+  files + this study's data/results/.git/paper + the earlier runs' checkpoints and session transcripts locked with chmod 000
+  for the duration (restored after), brief extended with a CLOSED BOOK instruction. Graded with the same hidden tests;
+  the same exposure scan runs over its transcripts (results/exposure_closed.json). The harness for TC is tools/run_closed.py.

@@ -21,7 +21,7 @@ def passes(tid, code):
 
 if __name__ == "__main__":
     out = []
-    for name in ("S1", "S2", "team"):
+    for name in ("S1", "S2", "team", "team_closed"):
         p = HERE / f"results/{name}.jsonl"
         if not p.exists():
             continue
@@ -30,11 +30,11 @@ if __name__ == "__main__":
             r["pass"] = passes(r["task"], r.get("code") or "")
             row = {k: r.get(k) for k in ("arm", "task", "secs", "pass", "usage", "err", "rc")}
             ask = ASK + rows[r["task"]]["prompt"]
-            if r["arm"] == "T":
+            if r["arm"] in ("T", "TC"):
                 d = r.get("dtv8") or {}
                 st = {}
                 try:
-                    st = json.load(open(d["state_path"])).get("stats") or {}
+                    st = json.load(open(os.path.expanduser(d["state_path"]))).get("stats") or {}
                 except Exception:  # noqa: BLE001
                     pass
                 row |= {"calls": sum(v.get("calls", 0) for v in st.values()),

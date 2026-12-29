@@ -1,0 +1,52 @@
+{
+ "HumanEval/106": {
+  "file": false,
+  "check": false,
+  "web": false
+ },
+ "HumanEval/123": {
+  "file": false,
+  "check": false,
+  "web": false
+ },
+ "HumanEval/125": {
+  "file": false,
+  "check": false,
+  "web": false
+ },
+ "HumanEval/105": {
+  "file": false,
+  "check": false,
+  "web": false
+ },
+ "HumanEval/128": {
+  "file": false,
+  "check": false,
+  "web": false
+ },
+ "HumanEval/23": {
+  "file": false,
+  "check": false,
+  "web": false
+ },
+ "HumanEval/158": {
+  "file": false,
+  "check": false,
+  "web": false
+ },
+ "HumanEval/35": {
+  "file": false,
+  "check": false,
+  "web": false
+ },
+ "HumanEval/96": {
+  "file": false,
+  "check": false,
+  "web": false
+ },
+ "HumanEval/132": {
+  "file": false,
+  "check": false,
+  "web": false
+ }
+}
