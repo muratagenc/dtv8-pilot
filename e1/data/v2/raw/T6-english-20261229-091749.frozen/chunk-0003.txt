@@ -1,0 +1,97 @@
+[Lead]
+Round 2: read the replies above. (1) Do the checks the leader assigned to you last round and post the results with evidence (file:line, log counts). (2) Answer the other members: confirm, correct or refute their claims, especially the disputed ones and those marked 'not checked'. (3) Say what is now settled and what is still open. Same rules as before (read-only unless the brief says otherwise).
+
+[sonnet]
+**Check assigned to me: do the tests catch stale-delete and races?** I read `store.py` and `tests/test_kvstore.py`. I ran nothing, so the points below come from reading the code.
+
+**Established (read from the code)**
+- **Stale-delete is covered.** `test_delete_then_get_is_miss` (test_kvstore.py:52-59) sets, gets, deletes, then gets again, and checks a reloaded store. The fix is at store.py:49, `cache.delete(key)`. Grok's pre-fix reproduction shows this test would have failed before the fix.
+- **The race test is weak.** `test_concurrent_set_get_delete` (:84-108) gives each thread its own key, `k{n}`. No two threads ever touch the same key, so lost updates and cache/data disagreement can't show up. Grok's own pre-fix run found 0 errors, so the test passes with or without the lock. It doesn't prove the lock works.
+- **Atomic persistence isn't tested.** `test_failed_persist...` (:61-73) replaces `_persist` with a stub. Nothing exercises the real temp-file, `os.replace` and temp-cleanup path (store.py:51-70).
+
+**New bug (store.py:59-64).** `os.replace` runs at :59, and the directory `fsync` follows at :60-62. If the directory `fsync` or `os.open` raises, the new file is already on disk. The `except` at :65 only unlinks a temp file that no longer exists, then re-raises. `self.data` is not updated, because that happens at :39 or :48 after `_persist` returns. The result is disk ahead of memory, and the caller sees an error for a write that actually landed. A retry is idempotent, but a restart would expose the "failed" value. The fix is to treat directory-`fsync` failure as best-effort after the replace, or to update memory regardless once the replace has succeeded.
+
+**Smaller points**
+- Storing `None` (JSON null) is indistinguishable from a miss in `get` (:27, :30). A POST can't produce null, but a hand-edited file can.
+- Every read takes the global lock. That is fine for correctness, but it caps throughput.
+
+**Settled:** stale-delete is fixed and tested, and the bind default is tested through the `main` signature.
+
+**Still open:** query-string values, no auth or TLS, the O(N) rewrite per write, and the directory-`fsync` ordering bug above.
+
+**Recommendation for [grok]:**
+1. Make the race test use shared keys. Have all threads hit the same 3 keys, then assert that the final `store.get(k)` equals `store.data.get(k)`, and that a reloaded store matches.
+2. Add a test that monkeypatches `os.fsync` or `os.replace` to raise. Assert that no `.kvstore-*.tmp` files remain and that the file is intact.
+3. Fix the post-replace failure ordering.
+
+[gemini]
+**Check assigned to me (`cache.py` overwrite/TTL) — code inspection only (no commands run):**
+- **Overwrite-at-capacity fixed and tested:** `if key not in self.data and len(self.data) >= self.max_items` (`kvstore/cache.py:30`) prevents evicting another key on overwrite; `max_items <= 0` raises `ValueError` (`kvstore/cache.py:9-10`); `delete()` uses `pop(key, None)` (`kvstore/cache.py:35-37`). Covered at `tests/test_kvstore.py:17-24,33-41`.
+- **TTL expiry fixed and tested:** switched to `time.monotonic()` (`kvstore/cache.py:22,29`), deletes expired entries on `get()` (`kvstore/cache.py:23`). Covered at `tests/test_kvstore.py:26-31`.
+- **Remaining `Cache` gaps:** `put()` eviction is still an O(N) `min()` scan (`kvstore/cache.py:31`); `get()` never refreshes `stamp`, so policy is write-order FIFO, not LRU (undocumented at `kvstore/cache.py:6`); `ttl=0` permits same-tick hits (`>` at `kvstore/cache.py:22`); `test_expired_get_removes_entry` sleeps `0.02s` for `ttl=0.01s` (`tests/test_kvstore.py:27-29`, minor flake risk). Because `stamp` is monotonic with one `ttl`, evicting oldest `stamp` still evicts an expired entry first if any exists.
+
+**Responses to team:**
+- **To [grok]:** I accept re-ranking network bind/validation ahead of `Cache` internals for real traffic. Confirmed `kvstore/server.py:1-62` has no module-level `STORE` or import-time file I/O. Note `kvstore/store.py:18` and `:55` omit `encoding="utf-8"`, making persistence locale-dependent.
+- **To [sonnet]:** All three findings check out in code: disjoint keys in `test_concurrent_set_get_delete` (`tests/test_kvstore.py:91-94`), stubbed `_persist` leaving `kvstore/store.py:51-70` untested (`tests/test_kvstore.py:65-68`), and the post-`os.replace` dir-`fsync` bug (`kvstore/store.py:59-69`). **Refinement on the fix:** don't silently treat dir-`fsync` failure as success (hides lost durability); instead, track `replaced = True` after `os.replace` so callers update `self.data`/`self.cache` even if dir-`fsync` raises (or raise a distinct durability warning after updating memory). Minor arithmetic nit: 11 sleeps from `base=0.5` (`kvstore/retry.py:4`) sum to `1023.5s`, not `≈1023s`.
+
+**Settled:** overwrite-at-capacity, monotonic TTL removal, `max_items<=0`, `Cache.delete`, stale-delete invalidation, and no import-time `STORE`.
+**Still open:** dir-`fsync` failure ordering, shared-key race & real `_persist` fault tests, missing `encoding="utf-8"`, unbounded `ThreadingHTTPServer` threads/no timeouts (`kvstore/server.py:57`), missing `value`/empty-`key`/non-empty round-trip server tests (`tests/test_kvstore.py:130-156`), `None` sentinel, O(N) cache scan/JSON rewrite, query-string values, auth/TLS, and `http.server` production limits.
+
+**Recommendation for [grok]:**
+1. Fix `kvstore/store.py:59-70` so `self.data`/`self.cache` always reflect a completed `os.replace` (even if dir-`fsync` fails), and add `encoding="utf-8"` at `:18` and `:55`.
+2. Add tests for: shared-key contention (`store.get(k) == store.data.get(k)` + reload match), real `_persist` failures before `os.replace` and during dir-`fsync` (assert zero `.kvstore-*.tmp` left), non-dict JSON load (`store.py:20-21`), and HTTP missing-`value` / empty-`key` `400` plus non-empty `POST`/`GET`.
+3. Document `Cache` eviction semantics (or switch to `OrderedDict` if LRU is desired) and widen `test_expired_get_removes_entry` sleep margin slightly (`tests/test_kvstore.py:27-29`).
+
+[grok-4.6]
+I'll verify persist atomicity and the default bind from the current source, then answer the round-2 claims with file:line evidence.
+
+**Assigned check: persist atomicity + default bind** (read-only; no commands this turn)
+
+**Established from source**
+
+Persist path is the right POSIX pattern: same-dir `mkstemp` (`store.py:52-53`), `flush`+`fsync` (`:57-58`), `os.replace` (`:59`), dir `fsync` (`:60-64`). Memory/cache update only after `_persist` returns (`:38-40`, `:47-49`). Load still uses locale `open(path)` (`:18`); write uses `os.fdopen(fd, "w")` (`:55`) — both omit `encoding="utf-8"`.
+
+**Post-replace hole is real.** If `os.replace` succeeds and `os.open`/`os.fsync(dir)` raises (`:59-64`), `except` (`:65-70`) unlinks a name that is already gone, re-raises, and `set`/`delete` never assign `self.data`. Disk is new, memory/cache are old, HTTP caller sees failure. Retry is mostly idempotent; a later `get` under the lock can serve the stale cache until TTL. I agree with sonnet on the bug and with gemini: set `replaced = True` after `:59`, always apply memory/cache, do not treat dir-`fsync` as a silent no-op (on NFS/FUSE dir-`fsync` can fail after every successful replace — `[hypothesis]`, not run here).
+
+**New persist gap:** `tempfile.mkstemp` creates `0o600` (Python `tempfile` docs). `os.replace` keeps that inode, so `data.json` drops from typical `0644` to `0600` on first write. Old `'w'` truncate kept the inode/mode. Ask for `os.chmod` to the previous mode (or `0o644`) after replace.
+
+**Tests do not prove atomicity.** `test_failed_persist_keeps_previous_file_and_memory` (`tests/test_kvstore.py:61-73`) replaces `_persist` with `boom` — `store.py:51-70` never runs. Disjoint-key hammer (`:91-94`) only shows “file still parses”; I steelman it as a useful JSON-integrity check, not a lock/lost-update check. Sonnet’s shared-key + reload assertion is the right next test.
+
+**Bind:** `main(..., host="127.0.0.1")` (`server.py:56`) is passed through (`:57`). `__main__.py:3` calls `main()` with that default. `test_default_bind_is_localhost_in_main_signature` (`tests/test_kvstore.py:158-163`) only reads `inspect.signature`. It would pass if `:57` hardcoded `0.0.0.0`. `[unverified]` that `main()` actually binds loopback — nobody started it.
+
+**Also new:** the only HTTP success path POSTs `value=` (`tests/test_kvstore.py:144`) so the body is `b""` (`:150`). Non-empty POST/GET is untested. Empty `?key=` 400 (`server.py:21`) is untested (`:130-134` is missing key, not empty key).
+
+**Settled:** stale-delete + `cache.delete`; overwrite-at-capacity; monotonic TTL; no import-time `STORE`; signature default `127.0.0.1`; unused `retry.py`.
+**Open:** post-replace ordering, real `_persist` faults, shared-key races, `encoding`, file mode, signature-only bind test, query-string/auth/TLS/`http.server`.
+
+**Ask [grok]:** (1) `replaced` flag so memory follows `os.replace`; dir-`fsync` error after that is a warning, not a rolled-back caller. (2) `encoding="utf-8"` at `:18` and `:55`; restore mode after replace. (3) Tests: `os.fsync`/`os.replace` raises; zero leftover `.kvstore-*.tmp`; shared 3 keys with `get==data` + reload; non-empty POST/GET; empty key 400; start `main` (or mock `ThreadingHTTPServer`) and assert `server_address[0]=="127.0.0.1"`.
+
+[grok]
+I'll start by reading the global rules and the current project so this round's decisions rest on verified code, not the last round's notes.
+
+Round 2 claims look specific enough to check in the code and with commands. I’ll reproduce the persist, mode, bind, and test-gap findings before changing anything.
+
+The dir-fsync hole, 0644→0600 mode drop, and weak tests all reproduced. I’ll commit memory after a successful replace, restore encoding and mode, and add tests that actually exercise those paths.
+
+**Decision.** I accept the round-2 persist and test-gap findings I reproduced, and I implemented them. I reject treating directory-`fsync` failure as silent success.
+
+**Weighing.** Sonnet, gemini, and grok-4.6 were right that the race test used disjoint keys (`tests/test_kvstore.py:91-94` pre-edit) and that `_persist` was stubbed (`:65-68`). I reproduced the post-replace hole: dir-`fsync` failed, memory stayed `{'k': 'v1'}`, disk was `{"k": "v2"}`. I also reproduced grok-4.6’s mode claim: `0o644` became `0o600` after `set`; `mkstemp` itself was `0o600`. Python docs: `mkstemp` files are “readable and writable only by the creating user ID” ([tempfile](https://docs.python.org/3/library/tempfile.html)).
+
+I side with gemini/grok-4.6 over silent best-effort: after replace, memory follows disk, and the caller still gets `DurabilityError`. grok-4.6’s bind worry was only partly right: the signature test was weak, but `main()` already bound `('127.0.0.1', 36331)`. Retry sum is `1023.5` s over 11 sleeps.
+
+I did not switch cache eviction to LRU; I documented write-order FIFO. Query-string bodies, auth/TLS, and replacing `http.server` stay open.
+
+**Changed.** `kvstore/store.py`, `kvstore/cache.py`, `tests/test_kvstore.py`, `NOTEBOOK.md`.
+
+**Ran.** Pre-edit: 12 tests, OK, 2.906s. Post-edit: `PYTHONPATH=. python3 -m unittest discover -s tests -v` → **23 tests, OK, 5.421s**. Post-fix mode stayed `0o644`. Post-fix dir-`fsync` injection raised `DurabilityError`; memory/`get` were `'v2'`; disk `{"k": "v2"}`; no leftover `.tmp`.
+
+**Still open.** HTTP still treats stored `None` as 404 (`server.py:31`). `os.chmod` after `mkstemp` can fail on some filesystems ([CPython #95658](https://github.com/python/cpython/issues/95658)); not reproduced here.
+
+Please verify: [sonnet] shared-key and persist-fault tests; [gemini] FIFO note and `None` get; [grok-4.6] replace/`fsync`/mode/bind.
+
+Files changed:
+  ~ NOTEBOOK.md
+  ~ kvstore/cache.py
+  ~ kvstore/store.py
+  ~ tests/test_kvstore.py
+

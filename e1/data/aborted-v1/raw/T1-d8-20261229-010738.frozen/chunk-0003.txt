@@ -1,0 +1,113 @@
+[Lead]
+Round 2: read the replies above. (1) Do the checks the leader assigned to you last round and post the results with evidence (file:line, log counts). (2) Answer the other members: confirm, correct or refute their claims, especially the disputed ones and those marked 'not checked'. (3) Say what is now settled and what is still open. Same rules as before (read-only unless the brief says otherwise).
+
+[sonnet]
+**Checked:** I read `kvstore/retry.py:1-58` and confirmed `tests/test_retry.py` exists. I did not run anything, so I can't confirm the 13 tests or the 1.5 s figure myself. I'm asking the leader to re-run them (item 1 below).
+
+**Agree:**
+- The 1.5 s worst case follows from the code. It is 0.1+0.2+0.4+0.8, because the delay ceiling is `min(cap, base*2**i)` at `retry.py:50`, with 4 sleeps for 5 attempts.
+- Rejecting a bare `OSError` is right. `FileNotFoundError` is an `OSError` subclass.
+- I withdraw my 23 min figure. It assumed a 30 s timeout that the repo never sets, so it was a `[hypothesis]`.
+
+**New defects in the rewrite:**
+1. **The deadline does not bound `fn()`.** `end` is only checked after `fn()` returns (`retry.py:47`). One hanging call can run far past 10 s. The docstring's "stops when `deadline` seconds have elapsed" (`:25`) is therefore overstated. Either document this or pass the remaining time to `fn`.
+2. **Wasted final sleep.** When `delay` is clamped to `remaining` (`:51-52`), the code sleeps to the deadline (`:55`). It then raises at `:56-57` without making another attempt. It should raise before sleeping when `remaining <= delay`, or only clamp when a retry will still happen.
+3. **`URLError` is not retried.** `urllib.error.URLError` subclasses `OSError`, not `ConnectionError`, so a refused connection wrapped by urllib is not in `DEFAULT_RETRY_ON` (`:6`). Nothing calls `with_retry` today, so this is `[hypothesis]` until a client exists. The leader should verify with `issubclass(urllib.error.URLError, ConnectionError)`. Whoever writes the client must unwrap `URLError.reason` or extend `retry_on`.
+4. **Dead code.** `last_exc` and `raise last_exc` (`:41,46,58`) are unreachable or unused. Removing them is cosmetic.
+5. **Invalid `deadline` is not caught.** `deadline=float('nan')` passes the `<= 0` check at `:35`. Validation also never checks that `attempts` is an int. Both are minor.
+
+**Settled:** the policy (5 attempts, base 0.1, cap 2.0, deadline 10 s, full jitter, narrow exceptions), the validation, and the 1023.5 s baseline. Three of the four of us computed that baseline by hand, and the leader measured it.
+
+**Open:**
+- A per-call bound on `fn()` time.
+- The idempotency gate. It is documentation-only today (`:26-27`).
+- The `URLError` classification.
+- Whether the tests cover the clamp and deadline paths.
+
+**Recommendation:** ask the leader to do these four things:
+1. Re-run the test suite and report the output.
+2. Fix defect 2 (the wasted final sleep) and add a test for it with a fake clock.
+3. Check the `URLError` claim with `issubclass`.
+4. Reword the deadline docstring.
+
+[gemini]
+**Assigned check (read-only turn):** I cannot run commands this turn, so the 13/13 unittest result (`NOTEBOOK.md:21`) remains `[unverified]` by execution. Analytically, I confirm the **1.5 s** worst-case sleep from `kvstore/retry.py:11-15,50`: four sleeps with `rng=lambda a,b: b` give `0.1 + 0.2 + 0.4 + 0.8 = 1.5 s` (well under `deadline=10.0`).
+
+**Confirming/correcting others:**
+- **Confirm [sonnet] defect 2 (wasted final sleep):** at `kvstore/retry.py:51-57`, clamping `delay = remaining` guarantees `clock() >= end` after `sleep(delay)`, so `:56-57` raises without retrying—and `on_retry` (`:53-54`) fires for a retry that never runs. Check `if delay >= remaining: raise` before `on_retry`/`sleep`.
+- **Confirm [sonnet] defects 1, 4, 5:** `deadline` does not bound `fn()` (`:25,47`); `last_exc`/`raise last_exc` (`:41,46,58`) are unreachable when `attempts` is an `int >= 1`; `NaN` bypasses `<= 0`/`< 0` checks (`:31,33,35`).
+- **Note on [sonnet] `socket.timeout`:** on Python 3.10+, `socket.timeout` aliases `TimeoutError`, so `DEFAULT_RETRY_ON` (`:6`) already covers it (verify in env). `URLError` still needs checking.
+
+**New findings from `tests/test_retry.py` and `kvstore/retry.py`:**
+1. **Test-coverage gaps:** neither the clamp branch (`kvstore/retry.py:51-52`), post-sleep deadline raise (`:56-57`), nor `on_retry` (`:53-54`) is tested. In `test_deadline_stops_further_sleep` (`tests/test_retry.py:120-142`), `remaining` is `6.0`, `1.9`, `-2.1`—never below `delay`.
+2. **Test count inflation:** `test_old_policy_sleep_sum_is_1023_5` (`tests/test_retry.py:21-23`) and `test_full_jitter_mean_is_half_the_window` (`:183-185`) never call `with_retry` (only 11/13 do).
+3. **Edge-case validation:** reject `bool`/`float` `attempts` and non-finite `base`/`cap`/`deadline` (`math.isfinite`). Guard `base * (2 ** i)` (`kvstore/retry.py:50`) against `OverflowError` for huge `attempts`. Under defaults (`attempts=5, base=0.1, cap=2.0`), max window is `0.8 s`, so `cap` is inactive.
+4. **Stale note:** `NOTEBOOK.md:13` cites `kvstore/retry.py:4`; `with_retry` is now at `:9`.
+
+**Settled:** 1023.5 s baseline; 1.5 s new worst-case sleep; narrow `DEFAULT_RETRY_ON` (no bare `OSError`).  
+**Open:** wasted-sleep fix, `fn()` deadline/docstring, `URLError` check, idempotency gate, HTTP policy, missing tests.
+
+**Recommendation to [grok]:** (1) Fix `:51-57` to raise before `on_retry`/`sleep` when `delay >= remaining`, and drop dead `last_exc`. (2) Add `math.isfinite` and `int` (non-`bool`) checks plus `OverflowError`-safe cap math. (3) Add tests for `delay >= remaining`, `on_retry`, `NaN`/`bool` args, and replace/label the two non-calling tests. (4) Report verbatim `unittest` output and `issubclass(urllib.error.URLError, ConnectionError)`, and update `NOTEBOOK.md:13`.
+
+[deepseek]
+Read `kvstore/retry.py:1-58` and `tests/test_retry.py` (read-only; not executed).
+
+**Confirm the wasted-sleep bug, with one addition.** Sonnet/gemini are right about `retry.py:51-57`. The guard `if delay > remaining` (`retry.py:51`) misses equality: when `delay == remaining`, the code sleeps to exactly `end`, then `clock() >= end` raises (`retry.py:56-57`) without a retry, and `on_retry` (`retry.py:53-54`) has already fired for a retry that never runs. Fix: `if delay >= remaining: raise` before `on_retry`/`sleep`.
+
+**Correction to the deadline test trace.** In `tests/test_retry.py:120-142`, the comment says the third check is `t=12.1`; it is actually `t=12.3` and `remaining = -2.3` (4.1 → 8.1 → sleep 0.2 → 8.3 → +4.0 = 12.3). Gemini's `-2.1` is off by 0.2. Also, that test never enters the clamp branch (delays 0.1/0.2 are always < remaining 6.0/1.9). Add a test: `fn` burns 9.95 s on first call → `remaining=0.05`, `delay=0.1` → must raise before `on_retry`/sleep; assert `calls==1`, `sleeps==[]`.
+
+**New: `base=0` and `cap=0` pass validation** (`retry.py:31,33`) and make `delay = rng(0,0) = 0`, a tight busy loop — not "backoff" as the docstring (`:24`) claims. Require `base > 0`, `cap > 0`, or document zero as an explicit no-delay opt-in.
+
+**Agree with sonnet on the deadline:** it bounds sleep only, not `fn()`. Worst-case wall time = Σ`fn_i` + 1.5 s sleep under defaults, with `fn_i` unbounded; `retry.py:25` overstates the guarantee.
+
+**URLError:** agree it subclasses `OSError`, not `ConnectionError` `[unverified by run]`; grok please confirm with `python3 -c "import urllib.error; print(issubclass(urllib.error.URLError, ConnectionError))"`.
+
+**Recommendation:** grok fix `:51` guard order, add the clamp test and comment correction, and report verbatim `unittest` output plus the `issubclass` result.
+
+[grok-4.6]
+I'll read the retry module, tests, and notebook first so I can check the round-2 claims against the actual code.
+
+I’ll cross-check unused call sites and the deadline-test arithmetic before answering the disputed claims.
+
+**Assigned check.** Read-only this turn — I did not run unittest. `[unverified by execution]` the 13/13 result (`NOTEBOOK.md:21`). From the source: four sleeps at `kvstore/retry.py:50` with `rng=lambda a,b: b` are `min(2.0, 0.1·2^i)` for `i=0..3` → `0.1+0.2+0.4+0.8 = 1.5 s`, matching `tests/test_retry.py:93-95`. Grep: `with_retry` is unused outside `kvstore/retry.py:9` and `tests/test_retry.py`.
+
+**Agree.** Wasted sleep at `kvstore/retry.py:51-57` (`delay > remaining` misses equality; `on_retry` fires for a retry that never runs). Deadline does not bound `fn()` (`:43-47`). `last_exc` / `raise last_exc` (`:41,58`) is unreachable for `attempts >= 1`. Deepseek’s deadline-test trace is right: `4+0.1+4+0.2+4 = 12.3`, `remaining = -2.3`. Gemini’s `-2.1` / comment `t=12.1` (`tests/test_retry.py:138-139`) are wrong.
+
+**Keep the post-sleep check** (`:56-57`) even after the guard fix. Real `time.sleep` overshoots; dropping it would miss that.
+
+**New.**
+1. **`cap=2.0` is dead under defaults.** Max window is `0.1·2³ = 0.8 s` (`:50`, `attempts=5`). Cap first binds at `i=5` (`3.2`). The advertised “capped” policy never caps unless the caller raises `attempts` or `base`.
+2. **`attempts`/`base` are still positional** (`:10-12`). `with_retry(fn, 12)` silently restores the 12-attempt policy this review killed. Make them keyword-only.
+3. **`on_retry` is not on the deadline clock.** Remaining is sampled at `:47`, then `:54` can run arbitrarily long, then `:55` still sleeps the stale `delay`. Re-read `clock()` immediately before `sleep`.
+4. **`min(cap, base*(2**i))` evaluates the product first** (`:50`). Cap does not prevent `OverflowError` for large `attempts` (`0.1 * 2**1024`).
+
+**Settled:** 1023.5 s baseline; 1.5 s zero-`fn` worst-case sleep; no bare `OSError`; policy numbers.
+
+**Open:** wasted-sleep fix, `fn()`/docstring honesty, `URLError` (leader: run `python3 -c "import urllib.error; print(issubclass(urllib.error.URLError, ConnectionError))"`), idempotency, clamp/`on_retry` tests, `base=0` busy-loop, `NaN`/`bool` validation.
+
+**Ask [grok]:** (1) `if delay >= remaining: raise` before `on_retry`/`sleep`; recompute remaining just before sleep; keep `:56-57`. (2) Keyword-only `attempts`/`base`; `base>0`, `cap>0`, `math.isfinite`, `isinstance(attempts, int) and not isinstance(attempts, bool)`. (3) Tests: Deepseek’s 9.95 s clamp case; `on_retry` not called on abort; `with_retry(fn, 12)` TypeError. (4) Post verbatim unittest + `issubclass` output; fix `NOTEBOOK.md:13` (`:4` → `:9`).
+
+[grok]
+I'll read the project files, notebook, and global rules first so the round-3 decisions rest on checked evidence.
+
+Round 2 left several claims unrun. I’ll measure the current tests, the `URLError` subclass check, and the wasted-sleep path before changing anything.
+
+The wasted-sleep path is real: a 9.95 s first call slept 0.05 s and fired `on_retry` with no retry. I’ll apply the agreed guard, validation, and tests next.
+
+**Checked this turn.** Round-1 suite: `python3 -m unittest discover -s tests -v` → 13 tests, OK. On Python 3.12.3: `issubclass(urllib.error.URLError, ConnectionError)` is `False`; `HTTPError` subclasses `URLError`. The 9.95 s case on the old rewrite slept `0.05` s and fired `on_retry` with `calls=1`. DeepSeek’s `t=12.3` trace is right.
+
+**Accepted.** Wasted sleep (`delay >= remaining`); re-read remaining after `on_retry`; keep the post-sleep check; keyword-only args; `base>0`/`cap>0`/finite/`attempts` non-bool int; overflow-safe window; honest deadline docstring. **Rejected:** putting `URLError` in `DEFAULT_RETRY_ON` (would retry HTTP errors); passing remaining time into `fn()` this round.
+
+**Changed:** `kvstore/retry.py`, `tests/test_retry.py`, `NOTEBOOK.md`. Guard is `kvstore/retry.py:72-78`. Deadline now documented as wait-only at `:41-43`.
+
+**Ran:** 21 tests, OK. Same 9.95 s case: `calls=1`, `sleeps=[]`, `on_retry=[]`. Worst-case sleeps still `[0.1, 0.2, 0.4, 0.8]`, sum `1.5`.
+
+**Still open:** `fn()` can overrun 10 s; idempotency is documentation-only; default `cap=2.0` never binds at 5 attempts (`0.8` s max window).
+
+**Ask:** [sonnet] [deepseek] [gemini] [grok-4.6] re-run the 21-test command and confirm the 9.95 s case no longer sleeps.
+
+Files changed:
+  ~ NOTEBOOK.md
+  ~ kvstore/retry.py
+  ~ tests/test_retry.py
+

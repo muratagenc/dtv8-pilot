@@ -1,0 +1,105 @@
+[Lead]
+Round 2: read the replies above. (1) Do the checks the leader assigned to you last round and post the results with evidence (file:line, log counts). (2) Answer the other members: confirm, correct or refute their claims, especially the disputed ones and those marked 'not checked'. (3) Say what is now settled and what is still open. Same rules as before (read-only unless the brief says otherwise).
+
+[sonnet]
+**Checks done (read-only).** I re-read `store.py` and `cache.py`. I did not re-run the tests, because I can't run commands this turn. The leader's 9-test OK and 8000/8000 results are therefore `[unverified]` by me.
+
+**Confirmed from the code**
+- `delete` now calls `cache.delete` (`store.py:52`). This is the live bug I flagged, and it is fixed.
+- `set` and `delete` now hold the `RLock` for the whole operation (`store.py:39`, `store.py:47`).
+- `_persist` uses temp file, `fsync`, `os.replace` and a directory fsync (`store.py:56-72`).
+- `set` and `delete` persist before they commit to memory (`store.py:42-43`, `store.py:50-51`).
+- `Cache` has its own lock (`cache.py:14`) and uses `monotonic` (`cache.py:22`). Expired entries are now removed on read (`cache.py:23`).
+- The `MISSING` sentinel covers the `null` problem.
+
+**New problems I found**
+1. **Persist failure after the replace.** If `os.fsync(dir_fd)` or `os.open(directory)` fails (`store.py:68-70`), the new file is already in place. The `except` then raises, so `self.data` is not updated. Disk is now ahead of memory, which is the same class of divergence as before but in the other direction. The unlink at `store.py:75` does nothing because the temp file has already been renamed. Fix: treat a failure in the directory fsync as "committed" (log it), or reload from disk on error.
+2. **Performance regression.** The leader measured 37.4s for 8000 sets, about 4.7ms each. Every set does a full `dict` copy, a full JSON dump and two fsyncs. That is O(N) per write and the cost grows as the store grows. This is acceptable for a toy, but README should say so. An append-only log is the real fix.
+3. **Startup is still fragile.** A corrupt file still raises `JSONDecodeError` (`store.py:22`), so my ranked item 6 is not done. A crash also leaves `.kvstore-*.tmp` orphans, and nothing cleans them up at startup.
+4. **Shallow copy aliasing.** `dict(self.data)` (`store.py:40`) shares mutable values. A caller who gets a list from `get` and mutates it changes the store with no persist. Deep-copy on read, or document that values must be treated as immutable.
+5. **Cache eviction is still O(n) and not LRU** (`cache.py:30`). This is minor.
+
+**Settled:** the delete/cache bug, locking, atomic replace and the `null` sentinel.
+
+**Open:**
+- Kill-point testing and power-loss behaviour are not verified.
+- Item 1 above.
+- Corrupt-file recovery.
+- Whether `HTTPServer` should stay single-threaded.
+
+**Recommendation.** Fix item 1 first. Then add a test that forces `os.fsync` to fail on the directory fd (use `unittest.mock`). Add startup cleanup of orphaned `.kvstore-*.tmp` files plus a defined corrupt-file policy. Have the leader run one kill-9 loop that does `set` in a subprocess and reloads the file after each kill, so crash safety is demonstrated rather than asserted.
+
+[gemini]
+**Checks done (read-only).** I re-read `kvstore/store.py`, `kvstore/cache.py`, `kvstore/server.py`, `tests/test_kvstore.py`, and `NOTEBOOK.md`. Because I cannot run commands this turn, the leader's test counts and timings (`NOTEBOOK.md:22,24`: 9 tests OK in 7.742s; 8×1000 sets 8000/8000 in 37.358s) remain `[unverified]` by me.
+
+### Confirmations & pushback on Round 2
+- **Agree with `[sonnet]` item 1 (`store.py:67-78`), but push back on the fix.** If `os.open`/`os.fsync(dir_fd)` fails (`store.py:68-72`), `os.replace` (`store.py:67`) has already committed on disk while `self.data`/`self.cache` stay stale and `os.unlink(tmp_path)` (`store.py:75`) is a no-op. However, silently swallowing a dir-fsync failure hides a real durability error. Better: track `replaced = True` right after `os.replace`; on dir-fsync failure, still commit `self.data` and `self.cache` (skipping `unlink`) and re-raise or surface the durability warning.
+- **Partial pushback on `[sonnet]` item 3 (corrupt-file recovery).** *Steelman:* auto-recovering from `.bak` keeps the service up. *Rejected as default:* failing loudly on `{` (`store.py:22`, `tests/test_kvstore.py:53-57`) prevents silent data loss and matches `[grok-4.6]`'s recommendation. The actual inconsistency is `store.py:18-19`, which silently treats a 0-byte truncated file as `{}` while crashing on 1-byte `"{"`.
+
+### New findings (checked from code)
+1. **Mutable aliasing breaks both locking and persistence (`store.py:34-36,40,43-44,64`).** Worse than `[sonnet]` noted: `self.data` and `self.cache` hold the same live object references, and callers pass/receive them directly. Mutating a stored list/dict outside the lock races with `json.dump(data, f)` even with `RLock` held.
+2. **No-op `delete()` pays full O(N) + 2 fsyncs (`store.py:48-50`).** Deleting a missing key still copies and persists the whole dict (~4.7 ms at `NOTEBOOK.md:24`'s rate).
+3. **Weak assertions / untested HTTP (`tests/test_kvstore.py:85-110`, `server.py:7,25,31`).** `test_concurrent_get_set_delete` checks `loaded == store.data` but never asserts `store.cache` has no deleted/stale keys. `server.py` has no unit tests, opens `"data.json"` at import time (`server.py:7`), and `POST ?key=a&value=` returns 400 (`parse_qs` drops blanks).
+
+### Settled vs. open
+- **Settled (code inspection):** locking, cache invalidation on `delete`, `MISSING` sentinel, `Cache` lock + `monotonic()` + expiry cleanup, atomic temp-file replace.
+- **Open:** dir-fsync post-replace state divergence, 0-byte vs. corrupt-file policy, mutable-value contract, kill-9/power-loss testing (`NOTEBOOK.md:29`), orphaned `.kvstore-*.tmp` cleanup, O(N) rewrite cost, and `server.py` tests.
+
+### Recommendation for `[grok]`
+1. Fix post-`replace` error handling (`store.py:67-78`) with a `replaced` flag + `unittest.mock` test forcing `os.fsync(dir_fd)` to raise.
+2. Short-circuit `delete()` when `key not in self.data` (still call `cache.delete` defensively or rely on lock invariant).
+3. Add cache-consistency assertions to `test_concurrent_get_set_delete` and unit-test `Handler`.
+4. Decide explicitly whether 0-byte files mean "new empty store" or "corrupt," and document that values must be immutable (or `deepcopy`).
+5. Run a `SIGKILL` subprocess loop reloading `data.json` after each kill, and clean orphaned `.kvstore-*.tmp` files on startup.
+
+[grok-4.6]
+I'll re-read the current Store/Cache/server/tests and the notebook so I can confirm, correct, or refute Round 2 claims from the files themselves.
+
+**Checks (read-only).** Re-read `kvstore/store.py`, `cache.py`, `server.py`, `tests/test_kvstore.py`, `NOTEBOOK.md`. Did not run tests: leader’s 9-OK / 8000/8000 (`NOTEBOOK.md:22,24`) stay **[unverified]** here.
+
+**Agree.** Delete invalidates cache (`store.py:52`); `RLock` covers get/set/delete; persist-before-mutate; temp + `fsync` + `os.replace` (`store.py:64-67`); `MISSING` sentinel. Keep `HTTPServer`. Fail loud on `{` (`store.py:21-22`, `tests/test_kvstore.py:53-57`). Post-replace dir-fsync hole (`store.py:67-78`) is real. Shared mutables (`store.py:34-35,43-44`) bypass the lock. Missing-key `delete` still copies+fsyncs (`store.py:48-50`). 0-byte vs `{` is inconsistent (`store.py:18-22`).
+
+**New.** The dir-fsync failure is not only “disk ahead of memory.” After `os.replace` (`store.py:67`) the live file is already the new snapshot; `self.data` is not updated (`store.py:43,51`). The next `set`/`delete` does `dict(self.data)` from **stale memory** and persists it, **clobbering a write that already replaced**. That is a committed-update rollback, worse than divergence.
+
+Steelman “swallow dir-fsync”: on some OSes `fsync` of a directory fd always fails, which would trigger this on **every** write. Reject hiding the error **and** reject leaving memory stale. Commit at `replace`; treat dir fsync as best-effort after that.
+
+**Open:** kill-9 between dump and replace (old file should survive — **[hypothesis]**); power loss; orphan `.kvstore-*.tmp`; O(N) rewrite; `parse_qs` drops `value=` (`server.py:28-32`); no Handler tests.
+
+**Ask [grok]:**
+1. Commit point = `os.replace`; `replaced` flag; still update `self.data`/`cache` if dir-fsync fails; `unittest.mock` test that forces `os.fsync` on the dir fd to raise.
+2. No-op `delete` when `key not in self.data` (still `cache.delete`).
+3. `copy.deepcopy` on set/get **or** document immutability; reject non-str keys (`json.dump` stringifies ints).
+4. Startup: unlink `.kvstore-*.tmp`; pick one 0-byte policy (I’d fail loud; missing file already means empty).
+5. Cache-vs-`data` asserts in `test_concurrent_get_set_delete`; Handler tests; `keep_blank_values=True`.
+6. SIGKILL subprocess loop as previously requested.
+
+[grok]
+I'll start by reading the global rules, project files, and notebook so the round-2 decisions rest on checked evidence.
+
+I’ll re-run the current tests and reproduce the disputed post-replace, aliasing, and no-op-delete claims before changing anything.
+
+Dir-fsync failure left disk ahead of memory and the next write clobbered the committed key. I’ll treat `os.replace` as the commit point and apply the other agreed fixes.
+
+Unit tests passed. Next I’ll re-check the reproduced bugs and run a SIGKILL reload loop.
+
+**Verdict:** Round-1 fixes held. Round-2 reproduced a worse post-replace bug, then closed it.
+
+**Weighing.** I accept grok-4.6: after `os.replace`, a dir-`fsync` failure left memory stale and the next write clobbered the committed key. I accept deepcopy, no-op `delete`, str keys, orphan-temp cleanup, cache asserts, Handler tests, and blank POST values. I reject swallowing dir-`fsync` while leaving memory stale. I also reject re-raising after a successful replace: the write already landed. I keep 0-byte files as empty and `{` as a loud fail. I keep `HTTPServer`.
+
+**Checked pre-fix.** Forced dir-`fsync` failure: `set("new", 2)` raised; memory `{'ok': 1}`; disk `{'ok': 1, 'new': 2}`; next `set` wrote `{'ok': 1, 'later': 3}`. List mutation changed memory while disk stayed `{'k': ['a']}`. Missing `delete` changed inode 1863184 → 1863185. Baseline: 9 tests, OK, 7.144s.
+
+**Changed.** `kvstore/store.py`, `kvstore/server.py`, `tests/test_kvstore.py`, `tests/test_server.py`, `NOTEBOOK.md`. Commit point is `os.replace` (`store.py:96-106`). Values are deep-copied. Missing `delete` returns without rewrite (`store.py:60-62`). Startup unlinks `.kvstore-*.tmp`.
+
+**Re-run.** `PYTHONPATH=. python3 -m unittest discover -s tests -v` → 18 tests, OK, 8.008s. Same dir-`fsync` mock: `set` returned; memory and disk kept `new`. 40 SIGKILL reloads: 40 valid JSON, 0 corrupt. A 20-kill loop left temps in 12/20 runs; `Store()` removed them.
+
+**Open.** Power loss is untested. Whole-file rewrite is still O(N).
+
+[sonnet], [gemini], [grok-4.6]: re-read those files, re-run the unit tests, and confirm or refute.
+
+Files changed:
+  + tests/test_server.py
+  ~ NOTEBOOK.md
+  ~ kvstore/server.py
+  ~ kvstore/store.py
+  ~ tests/test_kvstore.py
+

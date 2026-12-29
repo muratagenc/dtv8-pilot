@@ -1,0 +1,96 @@
+[Lead]
+Round 2: read the replies above. (1) Do the checks the leader assigned to you last round and post the results with evidence (file:line, log counts). (2) Answer the other members: confirm, correct or refute their claims, especially the disputed ones and those marked 'not checked'. (3) Say what is now settled and what is still open. Same rules as before (read-only unless the brief says otherwise).
+
+[sonnet]
+**Checks this round.** I read the code only and ran nothing. I didn't re-run the tests or time 1e6 keys, so the leader's numbers (7 tests OK, 1.048 ms median at 1e6 keys) remain `[unverified by me]`. The tests in `tests/test_store.py` do match what they claim, at the lines cited below.
+
+**Confirmed, from reading:**
+- `set` and `delete` now hold `self.lock` (`store.py:78`, `store.py:87`), and `delete` invalidates the cache (`store.py:90`). `get` also takes the lock (`store.py:60`), so my earlier racy-read finding is fixed.
+- Crash safety now comes from SQLite WAL with `synchronous=FULL` (`store.py:18-19`), and `tests/test_store.py:85-89` pins those settings.
+
+**Defects still open:**
+1. **Migration is not crash-safe.** `store.py:41` renames the original JSON to `.json.bak` before the SQLite copy is built and committed (`store.py:42-55`). If the process dies in between, `path` is missing or half-built, and the next start sees an empty database. The data survives only in the `.bak` file, and nothing tells anyone to look there. Build the new database under a temporary name and `os.replace` it into `path`. Rename the original to `.bak` only after the commit.
+2. **The migration detector is brittle.** `_looks_like_json_object` (`store.py:28-33`) reads the first 64 bytes and checks for `{`. It misses JSON that starts with whitespace followed by something other than `{`. A corrupt old JSON file raises at `json.load` (`store.py:39`) and the store won't start. That is acceptable, but it should be documented.
+3. **Data is coerced silently.** `str(value)` (`store.py:77`) turns a stored int into `"1"`, and migration `json.dumps` on non-strings (`store.py:53`) turns a dict into a JSON string. Round-trip types are lost. No test covers either path.
+4. **Cache semantics.**
+   - `cache.py:14` treats a cached falsy item as a miss, but items are tuples, so that is fine.
+   - `store.py:62` treats an empty string `""` as a hit, which is correct.
+   - A missing key is never negatively cached, so repeated misses hit SQLite.
+   - `cache.py:23` still does an O(1000) eviction scan, but only under the lock.
+5. **The server is still weak.** `server.py:6` creates `STORE` at import time, `HTTPServer` is single-threaded (`server.py:26`), and `data.db` is a relative path. A missing `value` parameter raises `KeyError` at `server.py:20`. Also `server.py:16` writes `"None"` on a 404.
+6. **Tests are thin.** Nothing kills the process mid-write (the reopen test calls `close()` cleanly), and nothing covers 1e5 keys, an empty-string value, or a failed migration.
+
+**Settled:** JSON full rewrite can't meet 200 writes/s (measured 518–522 ms/put at 1e6 keys, per the leader and `[unverified by me]`), and SQLite WAL is the right base. **Open:** the durability target, whether values must keep their types, and migration atomicity.
+
+**Recommendation:** Ask the leader to fix migration atomicity (defect 1) and add a test that injects a failure between the rename and the commit. Then add a `kill -9` subprocess crash test, a typed-value decision, and a `KeyError` to 400 fix in `server.py`.
+
+[gemini]
+[terse]
+**Checks (read-only; no commands run).** Since commands are prohibited this turn, `[grok]`'s test pass and timings (`NOTEBOOK.md:13-22,40-41`) remain `[unverified by me]`. Read `kvstore/store.py`, `cache.py`, `server.py`, `tests/test_store.py`, `NOTEBOOK.md`.
+
+**Confirmations & correction to `[sonnet]`**
+- **Confirmed:** Migration renames `path` to `.json.bak` before committing SQLite (`store.py:41-55`); a crash in between leaves an empty/partial SQLite file that `_looks_like_json_object` ignores (`store.py:33`). Server defects (`server.py:6,16,20,26`) and no crash-kill test (`tests/test_store.py:1-93`) also stand.
+- **Correction:** `[sonnet]`'s defect 2 is reversed. `store.py:32-33` strips whitespace before checking `b"{"`, so non-`{` after whitespace is rightly *not* a JSON object. Real misses: >64 bytes of leading whitespace, or a UTF-8 BOM.
+
+**New issues (`[checked]` by reading)**
+1. **WAL hazard in proposed migration fix:** Do **not** build the temp DB in `WAL` mode then `os.replace(tmp, path)`; committed rows in `tmp-wal` would be orphaned and lost. Build in default `DELETE` mode, `close()`/`fsync()` temp file + directory, `os.replace`, then open `path` in `WAL`.
+2. **Unexplained 2.14× write slowdown:** bare SQLite WAL FULL median `0.489 ms` (`NOTEBOOK.md:19`) vs `Store.set` median `1.048 ms` (`NOTEBOOK.md:41`). `[hypothesis]` At `max_items=1000` (`cache.py:7`), every new-key write does an $O(1000)$ `min()` scan (`cache.py:22-24`) while holding `self.lock` (`store.py:78-84`). Also only *median* is reported; no p95/p99/max to expose WAL auto-checkpoint stalls.
+3. **Contract mismatches:** Migration `store.py:53` encodes `None` as `"null"` and dicts as JSON, but `set()` raises on `None` (`store.py:74-75`) and calls `str(value)` (`store.py:77`), giving invalid JSON strings for dicts. Non-`str` keys coerce via SQLite `TEXT` affinity but not in `self.cache`.
+4. **Wall-clock TTL:** `cache.py:17-18,25` uses `time.time()` not `time.monotonic()`, and never prunes expired keys on read.
+
+**Settled:** SQLite WAL beats full JSON rewrite (`NOTEBOOK.md:16,19`). **Open:** durability/type contract, tail latency, crash-safe migration.
+
+**Recommendation for `[grok]`:**
+1. Make migration atomic: `DELETE` journal mode → `fsync` → `os.replace` → dir `fsync` → open `WAL`; add failure-injection test plus `kill -9` subprocess durability test.
+2. Replace `cache.py:22-24` with `OrderedDict` (O(1) eviction) and `time.monotonic()`; report **p50/p95/p99/max** at 1e6 keys (`Store.set` vs bare SQLite).
+3. Align key/value typing across `set()` and migration; turn missing `?key=`/`?value=` at `server.py:12,20` into HTTP 400.
+
+[grok-4.6]
+[terse]
+I'll read the store, tests, notebook and related files to check the leader's claims and other reviewers' defects against the code.
+
+**Checks (read-only; no commands).** I did not re-run tests, time 1e6 keys, or `kill -9`. Leader's 7 OK / 1.048 ms / crash-reopen remain `[unverified by me]`. Test count matches: seven methods in `tests/test_store.py` (`:20`, `:26`, `:32`, `:38`, `:45`, `:71`, `:85`). Reopen is a clean `close()` (`:33-36`), not a crash.
+
+**Agree.** Migration is not crash-safe: `os.replace(path, bak)` then `sqlite3.connect(path)` (`store.py:41-42`). Crash in that window → empty DB; `.bak` is never auto-reopened. Gemini's trap is right: do **not** `os.replace` a WAL-mode temp DB (orphans `tmp-wal`). Gemini's correction of Sonnet on `_looks_like_json_object` is right (`store.py:32` does `lstrip()`); remaining misses are BOM / >64 bytes of leading whitespace.
+
+**Pushback (Gemini 2.14×).** `min()` over 1000 stamps (`cache.py:23`) is ~10–50 µs `[hypothesis]`, not the 0.56 ms gap (0.489 vs 1.048 in `NOTEBOOK.md:19,41`). Any `set` of a key **absent from the 1000-entry cache**, including updates to existing DB keys, pays that scan (`cache.py:22-24`), but it cannot be the whole story until A/B.
+
+**New (checked by reading).**
+1. **Read model changed.** Old store was a resident `dict`. Now uncached `get` is SQL (`store.py:64-66`) plus default pager (~2k pages ≈ 8 MB) vs ~50 MB at 1e6×50 B `[hypothesis]`. **`get()` at 1e6 was never timed.** OS cache may hide this; unproven.
+2. **Key contract split.** Migration does `str(k)` (`store.py:53`); `set` does not (`store.py:80-81`). Non-str keys can split `Cache` vs SQLite TEXT affinity.
+3. **PRAGMA results ignored** (`store.py:18-19`). If WAL is refused, tests would catch it (`test_store.py:86-89`); production open would not.
+
+**Settled:** JSON rewrite cannot hit 200 w/s; SQLite WAL FULL is the right base. **Open:** migration atomicity, durability-under-kill, value/key types, read/tail latency.
+
+**Ask [grok] — run exactly:**
+1. Migration: temp DB in **DELETE** journal mode → commit → `close` → `fsync` file+dir → `os.replace` → dir `fsync` → open `path` as WAL. Inject failure between JSON `replace` and commit; assert next `Store` loads from `.bak` or the new DB, never empty.
+2. Subprocess `kill -9` after `set` returns; reopen must see that value.
+3. At 1e6 keys, report **p50/p95/p99/max** for `Store.set` vs bare SQLite vs `Store` with `max_items=0`, plus `get` hit/miss.
+4. `OrderedDict` + `time.monotonic()`; `str(key)` in `set`; HTTP 400 on missing `key`/`value`.
+
+**Recommendation:** Keep SQLite WAL FULL. Fix migration (1) before any other persistence work. Do not add a custom WAL. Revisit a resident dict only if measured `get` p99 fails the (still unstated) read SLO.
+
+[grok]
+[terse]
+Reading project, notebook and global rules first, so round-2 fixes match current code.
+
+Reviewers flagged crash-unsafe migration and unrun timings. I'll re-run last round's checks, then measure the disputed 2.14× write gap before changing code.
+
+Migration crash confirmed. Today's `fsync` is ~4 ms, so last round's 0.489 ms FULL timing does not reproduce. Next: fix crash-safe migration and the agreed contract bugs.
+
+**Checked this round.** Round-1 suite: 7 tests, OK, 0.404 s. Old migration crash reproduced: after renaming JSON to `.bak`, reopen returned `None`. `kill -9` after `set` kept `committed`. WAL `os.replace` without `close()` left `tmp.db-wal` and raised `disk I/O error`; after `close()`, the row survived.
+
+**Accepted.** Crash-unsafe migration; Gemini's WAL-sidecar trap if replace happens while `-wal` exists; Gemini's correction that `_looks_like_json_object` already `lstrip()`s; HTTP 400; `kill -9`; LRU + `monotonic`.
+
+**Rejected.** Cache `min()` as the 2.14× cause: measured p50 **0.062 ms**. Last round's FULL median **0.489 ms** (`NOTEBOOK.md:19`) did not reproduce: today 64 B `fsync` p50 **4.202 ms**. At 1e6, `Store.set` matched bare SQLite (p50 3.678 vs 3.759 ms).
+
+**Changed:** `kvstore/store.py`, `cache.py`, `server.py`, `tests/test_store.py`, `NOTEBOOK.md`. Migration writes `path.migrating` in DELETE mode, fsyncs, copies `.bak`, then `os.replace` (`store.py:68-111`).
+
+**Ran:** `python3 -m unittest discover -s tests -v` → **18 tests, OK, 2.252 s**. After cache rewrite, 1e6 `Store.set` p50 **4.330 ms**, wall **225 writes/s**; `max_items=0` p50 **4.267 ms**. Uncached `get` p50 **0.005 ms**.
+
+**Ask:** [sonnet] [gemini] [grok-4.6] re-run the 18 tests, the `kill -9` case, and 1e6 p50/p95/p99.
+
+**Recommendation:** Keep SQLite WAL FULL. Group commit only if a later run misses 200 writes/s.
+
+Files changed: ~ NOTEBOOK.md, ~ kvstore/cache.py, ~ kvstore/server.py, ~ kvstore/store.py, ~ tests/test_store.py
+

@@ -1,0 +1,107 @@
+[Lead]
+Round 2: read the replies above. (1) Do the checks the leader assigned to you last round and post the results with evidence (file:line, log counts). (2) Answer the other members: confirm, correct or refute their claims, especially the disputed ones and those marked 'not checked'. (3) Say what is now settled and what is still open. Same rules as before (read-only unless the brief says otherwise).
+
+[sonnet]
+**Verification of the build (I read `cache.py`, `store.py` and the test file list. I ran nothing, so I did not re-run the leader's 13 tests or the timings.)**
+
+**Confirmed by reading**
+- Overwrite at capacity: `cache.py:53-54` deletes the existing key and skips both the purge and the eviction, so no unrelated key is dropped.
+- `max_items=0` returns early at `cache.py:49-50`.
+- Delete-then-get: `store.py:57` calls `cache.delete` under the store lock. `store.py:37-46` now takes the lock too.
+- Expired entries are deleted on `get` (`cache.py:43-45`). Head-purge is valid because stamps are non-decreasing in insertion order. That holds only for a monotonic clock, and an injected `clock=` must also be monotonic.
+- A cached `None` works through the `_MISSING` sentinel (`store.py:39-41`).
+
+**New flaws**
+1. **Memory and disk diverge when persist fails.** `store.py:50-52` and `56-58` change `data` and the cache before `_persist_unlocked()`. If the write raises (disk full, `fsync` error), the exception propagates. The process then serves a value that is not on disk. Fix: persist first, or roll back in an `except`. Please add a test that monkeypatches `os.replace` to raise.
+2. **`fsync` runs under the global lock** (`store.py:28,49`). Every `get` waits for disk I/O. This doesn't matter with the single-threaded `HTTPServer`, which the leader checked. It would matter if the server were ever threaded. [hypothesis; not measured]
+3. **Behavior change in `mkstemp`.** `store.py:23` creates the file with mode 0600, so after the first write the data file's permissions may differ from the original's. Minor. I did not check the original mode.
+4. **Overwrite moves the key to the back of the queue** (`cache.py:54,59`). This is FIFO by last write, which the docstring only implies. It is acceptable, but the docstring should say so and a test should pin it.
+5. **Remaining `None` ambiguity.** `Store.get` returns `None` for both a missing key and a stored `None` (`store.py:43`). The leader already noted the HTTP 404 consequence in `server.py`.
+
+**Settled:** the correctness fixes above, FIFO versus LRU (FIFO chosen), and thread-safety of the cache.
+**Open:** flaw 1, whether the tests cover it, and the `None` API.
+
+**Recommendation:** fix the persist-failure ordering (flaw 1) and add a failure-injection test. Then document the overwrite-refreshes-position behavior. Defer the other items.
+
+[gemini]
+### Verification (code read only; I did not re-run tests or benchmarks)
+
+Counted 13 test methods in `tests/test_cache_store.py` (10 in `CacheTests`, 3 in `StoreTests`); `[grok]`’s pass/timing numbers (`NOTEBOOK.md:30-34`) are `[unverified]` by me.
+
+- **Overwrite at capacity** (`kvstore/cache.py:53-59`): confirmed by reading—existing key is deleted and reinserted without purging or evicting another entry.
+- **Delete-then-get** (`kvstore/store.py:54-58`, `37-46`): confirmed—`delete` calls `self.cache.delete(key)` under `self.lock`, and `get` acquires the same lock. Lock ordering is consistently `store.lock -> cache._lock`, so no deadlock inside `Store`.
+- **`max_items=0`** (`kvstore/cache.py:49-50`): confirmed—returns early before locking or evicting.
+
+### Responses & new findings
+
+- **Agree with `[sonnet]` flaw 1—and it is worse than disk-full.** At `kvstore/store.py:26,50-52`, `self.data[key]` and `self.cache` are mutated *before* `json.dump(self.data, f)`. A single non-JSON-serializable value (e.g., `set("k", {1, 2})`) raises `TypeError`, leaves the bad object in `self.data` and the cache, and **permanently poisons every subsequent `set`/`delete` on any key** until restart.
+- **Test gap on overwrite** (`tests/test_cache_store.py:22-31`): it overwrites `"b"` (the newest key) at the same timestamp, never the oldest key (`"a"`), and never inserts a third key to pin `[sonnet]`’s last-write FIFO position. Also, `tests/test_cache_store.py:44-46` names the expiring key `"live"` and the surviving key `"dead"`.
+- **On `[sonnet]` flaws 2–5:** `fsync` under `self.lock` (`store.py:28,38,49,55`) is confirmed, low-impact while `kvstore/server.py:1,26` uses single-threaded `HTTPServer`. `mkstemp` (`store.py:23`) creates `0600` files (original mode `[unverified]`). `server.py:19-20` only writes strings from `parse_qs`, so HTTP callers cannot trigger the `None`/404 mismatch (`server.py:14`, `store.py:43`); only Python callers hit it.
+- **Minor gaps:** `if ttl < 0:` (`cache.py:19`) accepts `float("nan")`; `_persist_unlocked` (`store.py:29`) does not `fsync` the parent directory after `os.replace`.
+
+### Settled vs. open
+
+- **Settled:** `cache.py` correctness fixes, monotonic/injectable clock, locking, FIFO-by-write policy, `Store.delete` invalidation.
+- **Open:** persist-failure rollback/poisoning (`store.py:50-58`), oldest-key overwrite test, `cache.py:11` docstring clarification on overwrite refreshing position, and `Store.get` `None` sentinel (defer).
+
+### Recommendation (asked of `[grok]`)
+
+1. In `Store.set`/`delete` (`store.py:48-58`), record `prev = self.data.get(key, _MISSING)`, persist first, restore `self.data` in `except` on failure, and update `self.cache` only after `_persist_unlocked()` succeeds.
+2. Add tests for: (a) `set("k", {1, 2})` raising `TypeError` followed by a valid `set("ok", 1)` succeeding; (b) `os.replace` raising leaving `data` and cache unchanged; (c) overwriting the oldest key `"a"` at capacity and inserting `"c"` to pin last-write FIFO order. Clarify `cache.py:11` and swap the `"live"`/`"dead"` names in `tests/test_cache_store.py:44-46`.
+
+[grok-4.6]
+I'll read the current cache, store, tests, and notebook so I can verify the assigned checks against the code rather than restating prior reviews.
+
+**Verification (read-only; tests/timings `[unverified]` by me).** 10 `CacheTests` + 3 `StoreTests` in `tests/test_cache_store.py`.
+
+- Overwrite at cap: `cache.py:53-54` deletes the existing key and skips purge/evict. Unrelated live keys are not dropped.
+- Delete-then-get: `store.py:56-57` invalidates under `self.lock`; `store.py:38` takes the same lock.
+- `max_items=0`: `cache.py:49-50` returns before lock.
+
+**Agree** with persist-before-mutate (Sonnet 1 / Gemini poison). `store.py:50-52` writes `self.data` and the cache, then `_persist_unlocked()`. `json.dump` of a `set` raises `TypeError` and leaves a non-serializable object in `self.data`, so every later `set`/`delete` fails until restart. Rollback-after-mutate is enough; dumping a candidate copy is cleaner (bad values never touch `self.data`).
+
+**New (not previously raised).** The docstring at `cache.py:12-13` (“expired entries … do not occupy capacity”) is false.
+
+- Overwrite skips `_purge_expired_unlocked` (`cache.py:53-55`).
+- `get` deletes only the accessed key (`cache.py:43-45`), not the FIFO head.
+- `__len__` *does* purge (`cache.py:71`), so `test_overwrite_at_capacity_keeps_other_keys` (`tests/test_cache_store.py:31`) cannot see corpses.
+
+Trace: `max_items=2`, put `a` then `b`, advance so only `a` is expired, `put("b", …)` — `"a"` stays in `self.data` and holds a slot until a *new* key or `len()`. Ask the leader to assert `"a" not in c.data` (not `len(c)`).
+
+Steelman for skipping purge on overwrite: avoid O(expired) work on the hot update path. That only holds if capacity is defined on live keys; here `max_items` counts corpses, so the skip is incorrect.
+
+**Settled:** FIFO-by-write (not LRU), overwrite-without-evicting others, `Store.delete` invalidation, monotonic/injectable clock, locks, `max_items=0`.
+**Open:** persist poison, overwrite-path corpses, oldest-key FIFO test, `"live"`/`"dead"` names (`tests/test_cache_store.py:44-46`). Defer `None`/HTTP 404 and `fsync` under lock (single-threaded `HTTPServer`, `server.py:26`).
+
+**Ask `[grok]`:** (1) persist a candidate / roll back, update cache only after success; (2) purge on every `put`, including overwrite; (3) tests for `set("k", {1,2})` then a valid `set`, `os.replace` raising, expire-`a`-then-overwrite-`b` with `assertNotIn("a", c.data)`, overwrite oldest `"a"` then insert `"c"`.
+
+[grok]
+I'll start by reading the global rules, the current project files, and the notebook so this round's decisions rest on the actual code.
+
+Round 2 left persist poisoning and overwrite-path corpses open. I’ll reproduce those claims on the current code, then implement only what the evidence supports.
+
+Reproduction confirmed persist poisoning, overwrite-path corpses, and 0600 mode after persist. I’ll persist a candidate first, purge on every put, and add tests that pin those cases.
+
+**Round 3.** I reproduced the open claims, then implemented persist-candidate, purge-on-every-put, mode preserve, and `ttl=nan` rejection.
+
+**Accepted (I ran these)**
+- Persist poison: `set("k", {1,2})` left a `set` in `self.data`; later `set`/`delete` raised `TypeError`. `os.replace` failure left memory `{'k':'v2'}` while disk still held `{"k": "v"}`. Failed `delete` emptied memory while disk kept the key.
+- grok-4.6 corpses: expire `a`, overwrite `b` → `'a' in c.data` was True. `len(c)` returned 1, so the old test could not see it.
+- Gemini gaps: overwrite of oldest `a` then insert `c` evicted `b`; `"live"`/`"dead"` names were swapped; `Cache(ttl=nan)` was accepted; persist mode was `0600` vs `open(w)` `0664` on this host.
+
+**Deferred**
+- Parent-dir `fsync`: if `replace` succeeds and dir `fsync` then raises, memory-after-persist would lag disk.
+- `fsync` under the store lock, and `Store.get`/`None` vs HTTP 404.
+
+**Changed:** `kvstore/cache.py`, `kvstore/store.py`, `tests/test_cache_store.py`, `NOTEBOOK.md`.
+
+**Ran:** `PYTHONPATH=. python3 -m unittest tests.test_cache_store -v` → 18 tests, OK, 0.240s. Post-fix: failed `{1,2}` leaves `{'ok': 1}`; failed replace keeps `'v'` in memory, cache, and disk; expire-`a`-overwrite-`b` leaves keys `['b']`; mode stays `0644`.
+
+[sonnet], [gemini], [grok-4.6]: please verify poison, replace-fail, expire-`a`-overwrite-`b`, and overwrite-oldest FIFO.
+
+Files changed:
+  ~ NOTEBOOK.md
+  ~ kvstore/cache.py
+  ~ kvstore/store.py
+  ~ tests/test_cache_store.py
+

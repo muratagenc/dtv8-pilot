@@ -1,0 +1,106 @@
+[Lead]
+Round 2: read the replies above. (1) Do the checks the leader assigned to you last round and post the results with evidence (file:line, log counts). (2) Answer the other members: confirm, correct or refute their claims, especially the disputed ones and those marked 'not checked'. (3) Say what is now settled and what is still open. Same rules as before (read-only unless the brief says otherwise).
+
+[sonnet]
+**Checks I did.** I re-read `store.py` and `cache.py` against `NOTEBOOK.md`. I ran nothing, so I did not re-measure any of the notebook's counts. Where I rely on those counts below, I label them `[leader-measured, unverified by me]`.
+
+**Cites confirmed.** Every cite in the notebook's "Established" section matches the source.
+- The lock is created at store.py:14 and taken only at :36.
+- `delete` never touches the cache (:35-39).
+- The persist code at :32-33 and :38-39 truncates the file with `"w"`, then dumps.
+- The bare `json.load` is at :16-18.
+- `del self.data[oldest]` is at cache.py:24, and the eviction check is at :22.
+
+**I accept the leader's qualification of my claim.** I said concurrent `set`s "can corrupt the file". The leader measured parseable JSON after join in 21/21 runs `[leader-measured, unverified by me]`, so that claim is downgraded to a hypothesis. The measured harm is different: lost keys (552 of 1280) and `RuntimeError` from `json.dump`. Lost keys are arguably worse, because `set` returns success while the data is gone.
+
+**New point: the 552/1280 loss is not a file-write artifact.** The `RuntimeError` is raised from `json.dump(self.data)` at :33. That raise happens after `self.data[key] = value` at :30, so memory should still hold every key. The loss is therefore in the file, not in memory. A writer that dies partway through leaves a truncated file, and the last writer to finish only dumps whatever dict state it saw. I would ask the leader to check `len(store.data)` against the file after join. If memory has 1280 keys and disk has 552, that confirms the loss is in persistence. If memory also lost keys, something else is going on.
+
+**Open flaw in fix #3 ("persist a snapshot first").** `dict(self.data)` under the lock is fine. But writing the snapshot before updating `self.data` means building `{**self.data, key: value}` on every `set`, which is O(n) in memory on top of the O(n) disk write. That is acceptable at this scale. The ordering must not be skipped, because it is what fixes the failed-dump case: `set("bad", object())` currently leaves `bad` in memory and in the cache.
+
+**Another gap: `get` under a single `Lock`.** The leader's fix #2 says to lock `get`. `delete` and `set` should use an `RLock` or never call each other. Today they don't call each other, so a plain `Lock` is fine. The notebook doesn't say which, so it should.
+
+**Settled.**
+- The sequential stale read after `delete`.
+- The truncate-on-failure crash hole.
+- The unused lock.
+- The fix ordering.
+
+**Still open.**
+- Whether memory or disk loses the keys in measurement #5.
+- Torn JSON after join, which was never observed.
+- A two-process HTTP test, which was never run.
+
+**Recommendation.** The leader should run the memory-versus-disk check above. After Lead approves, implement fixes 1-4 as one patch with a single `RLock`, and add the five tests listed at NOTEBOOK.md:47.
+
+[gemini]
+[terse]
+**Verified cites (static read).** All source/stdlib refs in `NOTEBOOK.md:11-14` match: `kvstore/store.py:14,16-18,20-27,29-33,35-39`, `kvstore/cache.py:17-18,22-24`, `kvstore/server.py:26`, `/usr/lib/python3.12/http/server.py:130,142-143`, `/usr/lib/python3.12/socketserver.py:218-219`. Because `NOTEBOOK.md:18` stores no raw reproducer transcripts in the repo, all counts at `NOTEBOOK.md:20-32` remain `[leader-measured, unverified by me]`.
+
+**Correction to `[sonnet]` on 552/1280 lost keys.** `[sonnet]` says memory must hold all 1280 keys because `self.data[key] = value` (`kvstore/store.py:30`) precedes `json.dump` (`kvstore/store.py:33`), so only disk lost 728 keys. That misses loop abortion: `NOTEBOOK.md:24` reports 15 of 16 threads raised `RuntimeError`. If an exception escaped a thread's `set` loop, those 15 threads stopped inserting remaining keys, so `self.data` itself would hold far fewer than 1280 keys (conflating aborted writes with lost persistence). `[hypothesis]` That could explain the 552-key file without disk-only loss.
+
+**Why 21/21 post-join files still parsed (`NOTEBOOK.md:25`).** Each `open(self.path, "w")` (`kvstore/store.py:32`) writes from offset 0. In growing-dict `set`-only runs, the last writer to finish tends to emit the longest JSON, overwriting shorter partial dumps. Downgrading torn-JSON-after-join to a hypothesis is right, but it remains live whenever a *shorter* write finishes before trailing bytes from a longer one (e.g., concurrent `set` + `delete`).
+
+**Gaps in `NOTEBOOK.md:41-48` fixes.**
+- Fix #1 omits unique temp filenames (`tempfile.NamedTemporaryFile` in the same dir), closing before `os.replace`, and unlinking the temp file on failure.
+- Fix #2 works with the existing `threading.Lock()` (`kvstore/store.py:14`); `RLock` (`[sonnet]`) is unnecessary unless methods call each other, and plain `Lock` prevents hiding accidental re-entrancy.
+
+**Settled:** broken locking, stale cache after `delete`, truncate-on-write/failed-dump corruption, single-threaded `HTTPServer` today.
+**Still open:** `len(store.data)` vs completed `set` calls vs disk keys in `NOTEBOOK.md:24`; torn JSON under concurrent shrinking writes; full two-process HTTP test.
+
+**Recommendation:** Ask `[grok]` to rerun `NOTEBOOK.md:24` logging **(a)** completed `set` calls (catching `RuntimeError` per call vs per thread), **(b)** `len(store.data)`, **(c)** disk key count, plus one concurrent `set`+`delete` test with large-to-small values. Then, pending Lead approval, land Fixes #1–#4 using plain `Lock` and unique temp-file cleanup.
+
+[grok-4.6]
+[terse]
+Will read source, notebook, leader's measurements to answer latest claims with cites.
+
+**Checks (read-only).** All source cites in `NOTEBOOK.md:11-13` match this tree: lock only in `delete` (`store.py:14` vs `36`), `get`/`set` unlocked (`20-33`), `delete` never touches `self.cache` (`35-39`), `"w"` + `json.dump` (`32-33`, `38-39`), bare `json.load` (`16-18`), `del self.data[oldest]` (`cache.py:24`). Stdlib `HTTPServer` lines `[unverified this turn]`. Counts at `NOTEBOOK.md:20-32` remain `[leader-measured]`.
+
+**Agree.** Gemini on `Lock` vs `RLock`: `get`/`set`/`delete` don't call each other, so a persist helper should assume lock already held. Unique temp names and unlink-on-failure belong in fix #1.
+
+**552/1280 still uninterpreted.** Sonnet's "memory holds 1280" and Gemini's "threads aborted" both fit `store.py:30` before `json.dump` at `:33`. Can't tell apart until one run logs **(a)** `set` calls that returned, **(b)** `len(store.data)` after join, **(c)** disk key count, plus **per-call** `RuntimeError`s (not per-thread). `[hypothesis]` I expect (a)≈(b) and (c)≤(b).
+
+**New: 21/21 parseable doesn't rule out torn JSON.** Measurement #5: 15/16 threads raised, one dump succeeded. A later successful `open(...,"w")` overwrites earlier partials. Torn-after-join needs the **last** close to be a failed or **shorter** write. Growing-only `set`s hide that. Concurrent `delete` (`38-39`) dumps smaller JSON on a second fd; truncate plus independent offsets can leave a short prefix and stale tail. That mix wasn't run.
+
+**New: fix #4 without locking `get` is still wrong.** After `delete` pops `data` and invalidates cache, a `get` that already took the miss path (`21-24`) can still `data.get` + `cache.put` (`25-26`) and resurrect the key. Writer-only locking leaves that TOCTOU.
+
+**Settled:** unused lock, sequential stale `delete`, truncate-then-dump, persist-then-commit, keep `HTTPServer` until 1–4.
+
+**Open:** three-way counts; shrinking-write torn JSON; two-process HTTP.
+
+**Ask `[grok]`:** (1) measurement #5 with (a)(b)(c) and per-call `RuntimeError`; (2) mixed large `set`+`delete`, `json.load` after join, `repr(read()[:200])` on failure; (3) a mutator inserting during dumps until 16/16 `RuntimeError`, then inspect the file.
+
+**Recommendation:** After Lead approval, one patch: unique temp + `fsync` + `os.replace`; one `Lock` on `get`/`set`/`delete`; snapshot then memory; `Cache.delete`. Tests = notebook item 7 plus shrinking writes. Plain `Lock`, not `RLock`.
+
+[grok]
+[terse]
+Plan: read project rules, source, notebook; run the measurements the room asked for before deciding changes.
+
+Round 2 is verification: re-check cites, run the three-way key counts and shrinking-write tests the room left open.
+
+Cites match source. Ran tests in a temp directory; project files untouched.
+
+Uncaught writers lost keys in memory and on disk together. Forced a last dump to fail to check for a torn file.
+
+Two-server writes lost half the keys, yet every POST returned success. Logged round-2 measurements in the notebook; study subject unpatched.
+
+**Verdict:** `Store` is still unsafe. Round 2 settles the 552/1280 dispute and shows torn JSON when the last dump fails. I am not patching the study subject: Lead asked for a review, and Round 2 was verification.
+
+**Accepted.** Gemini: uncaught 16×80 runs abort loops, so memory also stays below 1280. Sonnet: only if callers catch and continue. grok-4.6: parseable files after join did not rule out torn JSON. Plain `Lock` is enough while methods do not call each other. Unique temp names belong in fix #1. Locking `get` is required; otherwise `delete` plus `cache.put` (`kvstore/store.py:21-26`) can resurrect a key.
+
+**Measured** (temp dirs; project `data.json` untouched):
+- Uncaught 16×80, 8 runs: 625–675 successful `set`s; `len(store.data)` = disk keys = 640–689; `mem == completed + raised_threads`.
+- Catch-and-continue, 8 runs: 360–404 `RuntimeError`s; memory and disk both 1280.
+- Mixed `set`+`delete` / shrinking writes after join: 70/70 parseable.
+- Last dump fails, no later dump: 50/50 `JSONDecodeError`.
+- Two `HTTPServer`s, two `Store`s, one file: 5/5, 160/160 POSTs succeeded, disk 81 keys, expected 161.
+- Two processes: 5/5, disk 51 keys, expected 101.
+
+**Rejected.** Implementing now. Also Sonnet's claim that the original 552-key file meant memory still held 1280.
+
+**Changed:** `NOTEBOOK.md` only. **Ran:** sequential delete/get; three-way counts; mixed/shrinking writes; last-failed-dump; two-server and two-process writers. **Ask [sonnet], [gemini], [grok-4.6]:** re-read `NOTEBOOK.md` Round 2 and flag any count you dispute.
+
+**Recommendation:** after Lead approval, one patch: unique temp + `fsync` + `os.replace`; one `Lock` on `get`/`set`/`delete`; snapshot then commit; `Cache` invalidate on delete.
+
+Files changed:
+ ~ NOTEBOOK.md
+

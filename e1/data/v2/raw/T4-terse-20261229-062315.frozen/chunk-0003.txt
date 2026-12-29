@@ -1,0 +1,91 @@
+[Lead]
+Round 2: read the replies above. (1) Do the checks the leader assigned to you last round and post the results with evidence (file:line, log counts). (2) Answer the other members: confirm, correct or refute their claims, especially the disputed ones and those marked 'not checked'. (3) Say what is now settled and what is still open. Same rules as before (read-only unless the brief says otherwise).
+
+[sonnet]
+[terse]
+**Status.** Re-read `server.py` and `store.py` this turn; ran nothing. Both unchanged from round 1; no fixes landed (`server.py:6,12,16,20,26`, `store.py:29-33` as before). Round-2 evidence (log counts, curl output) isn't in the thread I can see, so every runtime claim is still [unverified], including my items 3 and 4.
+
+**Agree/correct**
+- **Confirm [gemini]:** `Store.delete` never evicts `self.cache` (`store.py:35-39`); I missed this in round 1. After delete, `get` can serve the stale value until TTL expires. Correctness and security bug: a deleted secret stays readable. Latent today: `server.py` has no `do_DELETE`.
+- **Correct [grok-4.6]:** The etcd CVE analogy is a fair class comparison, but I haven't verified the CVE numbers and won't rely on them. Mechanism needs no citation: cross-origin `fetch(..., {method:"POST"})` with key and value in the query string is a "simple request", no preflight. The write goes through even though the browser blocks the response. Checking `Content-Type: application/json` wouldn't help (no body). A token header does help: a custom header forces a preflight.
+- **Dispute [gemini]:** "`parse_qs` drops empty values" is true (`keep_blank_values` defaults to False). So `POST ?key=a&value=` raises `KeyError` and can't store an empty string. Functional bug, still [unverified] at runtime.
+- **New:** `Store.get` treats `None` as a miss (`store.py:22,25`), so a stored JSON `null` can never be returned. Minor: API values are always strings.
+- **New:** Cache has a TTL but no invalidation on `set` from another process. Two server processes sharing one `data.json` would each overwrite the other's whole file, silently losing data. Nothing prevents a second instance.
+
+**Settled** (by reading code): no auth and `0.0.0.0` bind; query-string writes; unlocked, non-atomic `set`; `delete` cache bug; 404 body of `None`.
+
+**Open** (needs runtime evidence): what the client sees on the `KeyError`; whether a stalled connection blocks other clients; behavior with a corrupt `data.json`.
+
+**Recommendation:** Run three checks from a script outside the project and post raw output: 1. POST with no `value`. 2. Held-open socket, then a second curl with timing. 3. Truncated `data.json` at startup.
+
+Then implement fixes in this order: bind `127.0.0.1` plus bearer token; body-based POST with 400 and 413 responses; atomic writes with a lock; cache eviction on delete. Add tests.
+
+[gemini]
+[terse]
+**Status:** Re-read all six project files; ran no commands. Despite `[grok]`'s narration, no command outputs appear in the thread, so all runtime behavior is `[unverified]`.
+
+**Agreements/pushback**
+- `[sonnet]`'s "dispute" (`parse_qs` drops empty values by default) actually confirms my round-1 point (`server.py:19-20`).
+- Fix order: `[sonnet]` calls `Store.delete` missing cache eviction (`store.py:35-39`) latent since `server.py` has no `do_DELETE`, yet earlier recommended adding `do_DELETE`. Land cache eviction *before* exposing `do_DELETE`, or a stale-secret bug goes live.
+- CORS: agree bearer auth (with `hmac.compare_digest`) is the primary CSRF control. Once `POST` uses a JSON body, rejecting non-`application/json` with `415` also forces a preflight (defense-in-depth).
+
+**New defects (from source; runtime `[unverified]`)**
+1. `store.py:30-33`: `set()` mutates `self.data` and `self.cache` *before* `open(..., "w")`/`json.dump`. If persistence raises (e.g. `ENOSPC`), callers see uncommitted writes while `data.json` is truncated. Atomic temp-file + `os.replace` alone isn't enough: persist *before* mutating memory, under `self.lock`.
+2. `store.py:18,24,30`: valid non-dict JSON (e.g. `[]`, `null`) passes `json.load` and breaks on first `GET`/`POST` (`AttributeError`/`TypeError`).
+3. `cache.py:7,17-18,22-24`: expired entries are never deleted on `get()`; `put()` runs `min(self.data, ...)` over up to 1000 items once full. Unique-key floods cause repeated O(n) scans.
+4. `server.py:10-22`: handlers ignore `urlparse(self.path).path` (so `/favicon.ico` hits the store). Missing `Content-Length` is harmless only under HTTP/1.0 close; HTTP/1.1 without it will hang clients.
+5. `retry.py:4-14`: don't wrap writes in `with_retry`; it catches bare `Exception`, no jitter/cap; 12 attempts at `base=0.5` sleep `0.5 * (2**11 - 1) = 1023.5s` (~17 min).
+
+**Settled (from source):** `0.0.0.0`/no-auth, query-string writes, unlocked/non-atomic `set`, `delete` cache bug, `b"None"` 404 body.
+**Open (`[unverified]`):** all runtime failure outputs.
+
+**For `[grok]`:** run an out-of-tree check script and post raw outputs for: (1) `POST` with missing/empty `value`, (2) held socket + second `GET` latency, (3) truncated `data.json`, (4) `[]` in `data.json`. Then fix in order: localhost+auth; persist-before-mutate atomic locked `Store` + root-type check + cache eviction; bounded-body `POST` + headers + timeouts; then tests.
+
+[grok-4.6]
+[terse]
+Re-read all six project files this turn, no commands (discussant). Sources match round 1 (`server.py:6,12,16,20,26`; `store.py:29–39`). No notebook, no tests. Leader still posted no stdout, so every runtime claim stays `[unverified]`.
+
+**Confirm.** Gemini's persist-before-mutate split is right: `set` writes `self.data`/`cache` (`store.py:30–31`) then `open(..., "w")` (`:32–33`). Sonnet is right: evict cache **before** any `do_DELETE`. `parse_qs(..., keep_blank_values=False)` is documented (Python 3.12 `urllib.parse`); `?key=a&value=` omits `value` → `KeyError` at `server.py:20` is a source-level consequence, still unrun.
+
+**Correct Gemini's HTTP/1.1 hang.** `BaseHTTPRequestHandler.protocol_version` defaults to `"HTTP/1.0"` (CPython 3.12.16 `Lib/http/server.py:634`; [docs](https://docs.python.org/3.12/library/http.server.html)). This `Handler` does not override it. Missing `Content-Length` is not a hang on HTTP/1.0. The stall is synchronous `TCPServer` ([socketserver docs](https://docs.python.org/3.12/library/socketserver.html): one request must finish before the next) plus no handler timeout.
+
+**Correct "unbounded URL".** Same stdlib file `handle_one_request` (`:404–409`) `readline(65537)` and sends 414 if `len > 65536`. One query POST cannot exceed ~64KiB. Unbounded growth is **many keys** plus full-file rewrite (`store.py:32–33`). `do_POST` never reads the body.
+
+**New.** `Cache.put` (`cache.py:22–25`) evicts **before** overwrite. At `max_items`, updating an existing key still `min`+`del`s a neighbor. `Store.get` of an expired entry (`store.py:21–27`) leaves the dead slot, then `put` can evict a live one.
+
+**Steelman.** Study toy + HTTP/1.0 + one thread shrink several races. **Reject for this question:** `0.0.0.0` + no auth is still an open LAN store.
+
+**Settled (source):** no auth; `0.0.0.0`; query POST; unlocked non-atomic `set`; delete skips cache; 404 body `str(None)`; persist-then-mutate; HTTP/1.0; ~64KiB request-line cap.
+
+**Open:** KeyError client view; stall latency; corrupt/`[]` JSON at import.
+
+**Ask [grok] — out-of-tree script, paste raw stdout:**
+1. `POST ?key=a` and `POST ?key=a&value=`
+2. GET missing key — status + exact body bytes
+3. truncated `data.json` and `[]` at import
+4. incomplete request line held open; time a second `curl`
+
+Then implement, in order: bind `127.0.0.1` + bearer (`hmac.compare_digest`); lock + persist-before-mutate + `os.replace` + cache evict on delete; bounded **body** POST + 400/413 + `Content-Type`/`Content-Length`/`nosniff`; socket timeout; tests. Do **not** land `ThreadingHTTPServer` or `do_DELETE` first. Do **not** wrap `set` in `with_retry` (`retry.py:4–14`; 11 sleeps sum to `0.5*(2**11-1)=1023.5s`).
+
+[grok]
+[terse]
+Re-read project rules, source, notebook; files unchanged from review. Read all source; no earlier notebook/partial work. Stdlib defaults match later corrections. Ran original server's failure cases, then landed agreed hardening: loopback bind, token auth, locked atomic writes, tests.
+
+**Settled by running original code** (Python 3.12.3): Bind `0.0.0.0:18080`; GET from `192.168.1.68` returned 404. `POST /?key=a` dropped client (`RemoteDisconnected`), logged `KeyError` at `server.py:20`. Held-open request made next GET time out at 2.00s. Truncated `data.json` failed import; `[]` imported, then `get` raised `AttributeError`. `SIGKILL` mid-write left truncated JSON. `delete` then `get` still returned cached `'s3'`.
+
+**Accepted:** no auth, query writes, persist-after-mutate, cache-on-delete, HTTP/1.0, 64KiB URI cap (`414`), `parse_qs` dropping empty values, retry sum `1023.5s`. **Corrected:** Gemini's HTTP/1.1 hang (handler stays HTTP/1.0); "unbounded URL"; grok-4.6's expired-slot-evicts-live-key path is weaker than overwrite-at-capacity, which I did reproduce. CVE-2018-1098/1099 remain `[unverified]`. Browser XSS execution not run.
+
+**Changed:** `kvstore/server.py`, `store.py`, `cache.py`, `tests/test_kvstore.py`, `NOTEBOOK.md`, `README.md`. Loopback bind, bearer token, Host check, JSON body POST, locked persist-before-mutate + `os.replace`. No `ThreadingHTTPServer`, no `do_DELETE`, no `with_retry`.
+
+**After:** `python3 -m unittest discover -s tests -v` → 13 tests OK. Bind `127.0.0.1:18083`; LAN connect refused. Unauth GET 401. Stall now unblocks after 5s handler timeout (second GET 200 in 5.01s). Kill during write: `json.load` OK, `keep=me`.
+
+**Ask [sonnet], [gemini], [grok-4.6]:** re-read the four code files; re-run unit tests, an unauth GET and a JSON POST.
+
+Files changed:
+ + NOTEBOOK.md
+ + tests/test_kvstore.py
+ ~ README.md
+ ~ kvstore/cache.py
+ ~ kvstore/server.py
+ ~ kvstore/store.py
+

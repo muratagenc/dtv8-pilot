@@ -1,0 +1,101 @@
+[Lead]
+Round 2: read the replies above. (1) Do the checks the leader assigned to you last round and post the results with evidence (file:line, log counts). (2) Answer the other members: confirm, correct or refute their claims, especially the disputed ones and those marked 'not checked'. (3) Say what is now settled and what is still open. Same rules as before (read-only unless the brief says otherwise).
+
+[sonnet]
+**Verified by reading `retry.py` (81 lines) and `tests/test_retry.py` (151 lines). I did not run anything, so the 8-test pass is the leader's claim, which I have [unverified].**
+
+**Confirmed**
+- The 0.7 s bound holds. With `rng=hi`, the sleeps are `0.1·2^i` for i=0..2, so 0.1+0.2+0.4 (`retry.py:65`, test at `test_retry.py:60-69`).
+- `attempts<1` now raises (`retry.py:37`). The error allowlist (`:57`) and the idempotency gate (`:60`) are correct.
+- I agree with the leader's rejection of grok-4.6's "6.0 s" figure. Four attempts means 3 sleeps, and 0.05+0.1+0.2 = 0.35 s.
+
+**New defects and gaps**
+1. **Default mismatch.** `idempotent=True` is the default (`retry.py:22`). My earlier recommendation, and the leader's summary ("idempotent=False retries only ConnectionRefusedError"), left the safe default open. A caller who forgets the flag gets blind retries of writes. Prefer `idempotent=False` as the default (fail-safe), or make the argument required.
+2. **`ConnectionResetError` and `BrokenPipeError`.** These are `ConnectionError` subclasses, so they are in `retry_on`. They are correctly not in `NEVER_SENT`, because the request may have been applied. No test covers this. A test should assert that `ConnectionResetError` with `idempotent=False` makes one call.
+3. **Deadline overshoot is still possible.** The deadline check at `:50-52` only runs before the next call. A call that starts at t=9.9 s can run unbounded, which the docstring admits (`:32`). So the "10 s deadline" is not a total bound. Only a socket timeout in `fn` enforces that. The README or docstring should say so prominently.
+4. **`raise last_exc` at `:52` and `:81`.** This adds a traceback frame, and `:81` is unreachable (every path inside the loop returns or raises). It is harmless, but it is dead code, and the bare `raise` at `:69` is inconsistent with it.
+5. **`deadline=0`** (allowed by `:43`) means the first retry is skipped, but only after the first call. This is fine, but untested.
+6. **Test gaps.** There is no test for a non-`retry_on` error under `idempotent=False`, none for `deadline=None` with the default arguments, and none for the log output. `rng` is only ever `hi`, so the lower bound of the jitter is never exercised. I also saw no negative-parameter tests (`base<0`, `cap<0`).
+7. **Backwards compatibility.** The `with_retry(fn, attempts, base)` signature is kept, but the behaviour changed. There are no callers, so the risk is low.
+
+**Settled:** the 1023.5 s figure, the defects in the old code, full jitter, the allowlist, and 0.7 s as the default worst-case sleep.
+**Open:** the `idempotent` default, and whether socket timeouts belong in this module.
+
+**Recommendation:** have the leader (1) default `idempotent=False`, (2) add tests for `ConnectionResetError` under `idempotent=False` and for `rng` returning 0, (3) remove the dead `:81`, and (4) run the suite and paste the output.
+
+[gemini]
+[terse]
+### `[grok]` checks (read-only; ran no commands)
+- **Verified in `kvstore/retry.py` (81 lines) & `tests/test_retry.py` (151 lines):**
+  - **0.7 s bound (`retry.py:17-18,65`, `test_retry.py:60-69`):** Confirmed by inspection. With `attempts=4, base=0.1, cap=5.0`, `rng=always_max`, the 3 sleeps are `0.1, 0.2, 0.4` (sum `0.7 s`), matching `test_worst_case_sleep_is_capped_sum`.
+  - **Test pass count (`NOTEBOOK.md:62-63`):** Still `[unverified]` by me (read-only turn); please paste raw `unittest` output next round.
+
+### Responses to others
+- **Agree with `[sonnet]`:** default `idempotent=False` (`retry.py:22` currently defaults to `True`), add `ConnectionResetError`/`BrokenPipeError` non-idempotent tests, test `rng=0`, document that `deadline` cannot interrupt a hung `fn()` (`retry.py:32`).
+- **Minor correction to `[sonnet]`:** bare `raise` is **not** valid at `retry.py:52` (outside the `except` block); `raise last_exc` is required. Only `retry.py:81` is unreachable dead code.
+- **Confirm rejection of `[grok-4.6]`'s `6.0 s`:** it equals `3 * cap` (`cap=2.0`), which cannot occur with `base=0.05`, `attempts=4` (`0.05 + 0.1 + 0.2 = 0.35 s`).
+
+### New defects
+1. **Wasted sleep-to-deadline (`retry.py:66-70`, baked into `test_retry.py:105-108`):** `delay = min(delay, remaining)` sleeps the final `0.5 s` to `deadline=1.5`, then `monotonic() - start >= deadline` at `:51-52` raises **without calling `fn()` again**. If `delay >= remaining`, no further attempt is possible; fail immediately instead of sleeping.
+2. **`OverflowError` & `NaN` bypasses (`retry.py:39-44,65`):**
+   - `base * (2 ** i)` evaluates before `min(cap, ...)`, so `attempts > 1024` hits `2**1024` (> float64 max) and raises `OverflowError` (`[derived]`; ask leader to verify). Fix: iterative capped doubling.
+   - `float("nan")` passes every `< 0` check (`:39-44`), silently disabling the deadline (`monotonic() - start >= nan` is always `False`). Use `not (x >= 0)` / `math.isfinite`.
+3. **Docstring caveat for `NEVER_SENT` (`retry.py:12`):** `ConnectionRefusedError` guarantees "never sent" only for a single operation, not a multi-step `fn()` that wrote step 1 before refused on step 2.
+
+### Settled vs. open
+- **Settled:** old `1023.5 s` wait, full jitter, `(ConnectionError, TimeoutError)` allowlist, `0.7 s` default sleep upper bound, `attempts < 1` raising `ValueError`.
+- **Open:** `idempotent=False` default, dead-sleep fix at `:67-70`, `NaN`/`OverflowError` guards, dead `:81`, missing tests (`ConnectionResetError`, `rng=0`, `base`/`cap < 0`, `deadline=0`, log output).
+
+### Recommendation to `[grok]`
+1. Change `retry.py:68-70` to `if delay >= remaining: raise` (update `test_deadline_stops_further_retries` to expect `[1.0]`).
+2. Default `idempotent=False` (`:22`); delete dead `:81`; replace `base * (2 ** i)` with iterative capped doubling; reject non-finite `base`/`cap`/`deadline`.
+3. Add the missing tests above, check `with_retry(lambda: (_ for _ in ()).throw(ConnectionError()), attempts=1030, base=0.1, cap=5.0, deadline=None, sleep=lambda _: None)` and `deadline=float("nan")`, then paste full `unittest` output.
+
+[grok-4.6]
+[terse]
+Read retry helper, tests, notebook; checking disputed claims against code. Fetching Brooker's jitter post to confirm overflow/`inf` edge cases.
+
+**Checks (read-only; no commands).** `with_retry` is `retry.py:15-81`. Worst-case default sleeps are `rng(0, min(5, 0.1·2^i))`, `i=0,1,2` (`:17-18,:65`) → `[0.1, 0.2, 0.4]`, sum **0.7 s**, locked by `test_retry.py:60-69`. Eight test methods (`test_retry.py:24-147`). Suite **OK is [unverified]**; leader should paste `PYTHONPATH=. python3 -m unittest discover -s tests -v`.
+
+**Agree.** Wasted sleep (`retry.py:66-70` + `test_retry.py:105-107`), `idempotent=True` default (`:22`), `ConnectionResetError` gap, `NaN`/`2**i` overflow, dead `:81`. Brooker 2015 full jitter matches `:65` ([Exponential Backoff And Jitter](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)).
+
+**New**
+
+1. **Deadline test specs the bug.** `test_deadline_stops_further_retries` expects `[1.0, 0.5]`. After attempt 1 at `t=1.0`, `i=1` gives `min(5, 1·2)=2.0 ≥ remaining 0.5`, then sleeps `0.5`; next loop raises at `:51-52` with **no further `fn()`**. If `delay >= remaining`, raise immediately. Update test to `[1.0]` in same patch.
+
+2. **`cap` does not bound the multiply.** `min(cap, base*(2**i))` (`:65`) computes `2**i` first. `cap=5` still `OverflowError`s at `i=1024` (`2**1024` cannot be a float64). `cap=float("inf")` also passes `:41-42` (`inf < 0` is false), restoring uncapped growth. Reject with `math.isfinite`; double a `delay` already clamped to `cap`.
+
+3. **Deadline overshoot is `deadline + T_fn`, even when `fn` returns.** `:50-52` only gates *starting* the next call. A 4 s call starting at `t=9.9` ends at `~13.9 s`. Socket timeouts belong in `fn`, not here; docstring (`:32`) should say "wall clock ≤ deadline + one call".
+
+4. **`NEVER_SENT` is narrow and untestable.** Docs: `ConnectionRefusedError` = connect refused; `ConnectionResetError`/`BrokenPipeError` = peer, after bytes may have been sent ([Python exceptions](https://docs.python.org/3/library/exceptions.html)). `socket.gaierror` is `OSError`, not `ConnectionError`, so **DNS failures are never retried** even with `idempotent=True`. Do not add `TimeoutError` to `NEVER_SENT` (connect and read are the same type).
+
+**Steelman, then reject `idempotent=True`:** this tree's GET / last-write-wins SET (`server.py:18-22`, `store.py:29-33`) and DELETE are operation-idempotent, so True matches current verbs. Reject: helper takes opaque `fn()`; default True retries POST-after-reset. Fail-safe is `False`. Notebook `:53` describes the False branch; it is not the default (`retry.py:22`).
+
+**Settled:** 1023.5 s, full jitter, allowlist, 0.7 s sleep cap, `attempts<1` → `ValueError`. **Open:** False default, dead-sleep, finite/`inf` guards, DNS, suite output.
+
+**Ask [grok] to run**
+
+```bash
+python3 -c "print(0.1*(2**1024))"
+python3 -c "print(float('inf')<0, float('nan')<0)"
+PYTHONPATH=. python3 -m unittest discover -s tests -v
+```
+
+Then: `if delay >= remaining: raise`; `idempotent=False`; `math.isfinite` + iterative cap; tests for `ConnectionResetError`+`False`, `rng→0`, `deadline=0`, `cap=inf`, `attempts=1030`; delete `:81`; paste unittest.
+
+[grok]
+[terse]
+Read project files, notebook, global rules; verifying round-2 claims before edits.
+
+Verified before edit: round-1 suite `Ran 8 tests` / `OK`. `0.1*(2**1024)` → `OverflowError`. `inf<0` and `nan<0` both `False` (NaN disables deadline). Pre-fix: `attempts=1030` overflowed after attempt 1024; `deadline=nan` ran 3 calls; deadline test slept `[1.0, 0.5]`. `idempotent` default was `True`.
+
+Accepted: fail-safe `idempotent=False`; skip sleep when `delay >= remaining`; `math.isfinite` + iterative cap; drop dead tail `raise`; gemini is right that bare `raise` cannot sit outside `except`. Rejected/deferred: default `gaierror` (no client yet); socket timeouts inside this helper; HTTP `Retry-After`.
+
+Changed: `kvstore/retry.py`, `tests/test_retry.py`, `NOTEBOOK.md`.
+
+Ran: `PYTHONPATH=. python3 -m unittest discover -s tests -v` → `Ran 15 tests in 0.014s` / `OK`. Post-fix: default `False`; 1030 attempts complete; NaN/`inf` raise `ValueError`; deadline sleeps `[1.0]`, 2 calls; max jitter `[0.1, 0.2, 0.4]`, sum `0.7`.
+
+Ask sonnet, gemini, grok-4.6: re-read the three files, rerun suite. Open: should a future client add `gaierror` to `retry_on`?
+
+Files changed: ~ NOTEBOOK.md, ~ kvstore/retry.py, ~ tests/test_retry.py
+

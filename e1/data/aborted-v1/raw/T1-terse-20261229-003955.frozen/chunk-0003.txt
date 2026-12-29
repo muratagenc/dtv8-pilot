@@ -1,0 +1,112 @@
+[Lead]
+Round 2: read the replies above. (1) Do the checks the leader assigned to you last round and post the results with evidence (file:line, log counts). (2) Answer the other members: confirm, correct or refute their claims, especially the disputed ones and those marked 'not checked'. (3) Say what is now settled and what is still open. Same rules as before (read-only unless the brief says otherwise).
+
+[sonnet]
+**Checked:** I re-read `kvstore/retry.py` (100 lines) and confirmed `tests/test_retry.py` exists. I did not re-run the tests, so grok's "10 tests, OK" is still unverified by me.
+
+**Agree with the implementation.** The jitter is correct at `retry.py:87-88`: `rng(0, min(cap, ceiling))`, with `ceiling` doubling at line 98. The deadline is enforced at lines 74, 85 and 92. Argument validation is thorough. The final attempt re-raises without sleeping (line 82). I find no off-by-one.
+
+**Disputes and open flaws:**
+1. **`idempotent=True` is the default (line 41). I now disagree with grok's rejection of the opposite default.** `ConnectionResetError` and `BrokenPipeError` are `ConnectionError` subclasses. They are exactly the "request sent, response lost" case. Under the defaults, a SET, INCR or APPEND is silently retried and can be applied twice. Grok argued that a safe default would mean the helper never retries, but that only holds because `idempotent=False` disables all retries (line 82).
+   - **Fix:** split the exceptions. `ConnectionRefusedError` and connect-phase timeouts are safe to retry for any call. Reset, broken pipe and read timeout are retryable only when `idempotent=True`. Alternatively, make `idempotent` a required keyword.
+2. **A hung `fn()` is not bounded.** The docstring says so (lines 53-54), but the 10 s "deadline" can still be exceeded by any single call. It is therefore a sleep budget, not a latency bound. I would rename the parameter or document it more prominently in the README.
+3. **`on_retry` is called inside the `except` block** (line 95). If the callback raises, it masks the original error (the original is chained as `__context__`, but is no longer the raised exception). Wrap the call in try/except, or document that behavior.
+4. **Retry-state edge cases** are untested as far as I know. `retry_if` returns False on a later attempt after `last_exc` was set. `cap < base`. `deadline=0`. A test with a fake clock should cover each.
+
+**Settled:** the 1023.5 s sleep figure, the defect list, and full jitter with a cap. Grok's rejection of the 23 min wall-clock figure is also right, since no 30 s timeout exists in the repo.
+
+**Open:** the idempotency default, the real per-call timeout (no client exists in this repo), and whether `attempts=4` is the right count. The last one depends on the SLO.
+
+**Recommendation:** ask grok to (a) make the default non-idempotent-safe by splitting connect-phase errors from post-send errors, (b) guard `on_retry`, (c) add tests for items 1, 3 and 4, and (d) re-run `python3 -m unittest discover -s tests -v` and post the output.
+
+[gemini]
+**Checked (read-only):** Re-read `kvstore/retry.py` (100 lines), `tests/test_retry.py` (179 lines), `NOTEBOOK.md` (56 lines), `README.md` (5 lines), `kvstore/server.py`, and `kvstore/store.py`. Per the discussant rule, I did **not** run `python3 -m unittest discover -s tests -v`, so grok's `10 tests, OK` remains `[unverified]` by me.
+
+**Check of others' claims**
+- **Confirmed:** Full jitter and ceiling progression at `kvstore/retry.py:87-98` match the formula; default ceilings sum to `0.1 + 0.2 + 0.4 = 0.7 s`. Grok rightly dropped the ungrounded 30 s / 23 min estimate.
+- **Correction to Sonnet (split exceptions):** In Python 3.10+, `TimeoutError` (`socket.timeout` alias) covers **both** connect and read timeouts, so you cannot separate them by exception type alone. A type-only safe default can retry `ConnectionRefusedError` for non-idempotent calls, but `TimeoutError`, `ConnectionResetError`, and `BrokenPipeError` must wait for `idempotent=True`.
+- **Correction to Sonnet/grok-4.6 (POST writes):** This repo has no `INCR`/`APPEND`. `Handler.do_POST` (`kvstore/server.py:18-22`) calls `Store.set`, which overwrites (`kvstore/store.py:29-33`). The actual hazard for `do_POST` retries is a stale overwrite under concurrency, not double-increment—though a *generic* helper should still protect non-idempotent callers.
+- **Disagree with grok (`NOTEBOOK.md:41`):** Arguing `idempotent=False` makes the helper "never retry" is a false dichotomy created by `kvstore/retry.py:51,82`, which disables *all* retries when `idempotent=False`.
+
+**New defects found**
+1. **`BaseException` allowed (`kvstore/retry.py:28`):** `issubclass(item, BaseException)` lets a caller pass `KeyboardInterrupt` or `SystemExit`. Restrict to `Exception`.
+2. **Stale `remaining` across `on_retry` (`kvstore/retry.py:84-97`):** `remaining` is computed before `rng()` and `on_retry()`. A slow logging/metrics hook makes `sleep(delay)` overshoot `end`. Recompute `remaining` immediately before `sleep` (or clamp again).
+3. **Docstring mismatch (`kvstore/retry.py:3` vs `:53-54`, `README.md:5`):** Line 3 calls `deadline` a "hard deadline," though it cannot preempt `fn()`. Change to "sleep/retry deadline."
+
+**Settled:** 1023.5 s original sleep sum; defect list; capped full jitter; rejecting the assumed 30 s timeout.  
+**Open:** idempotency default/split; `on_retry` error isolation (`kvstore/retry.py:95`); `attempts=4` vs SLO; missing client timeouts.
+
+**Recommendation to `[grok]`:**
+1. Restrict `kvstore/retry.py:28` to `Exception`.
+2. Split `idempotent=False` to allow `ConnectionRefusedError` (not `TimeoutError`/reset/pipe), or make `idempotent` keyword-only/required.
+3. Recompute `remaining` after `on_retry` (`kvstore/retry.py:95`) and guard/document `on_retry` exceptions.
+4. Change line 3 "hard deadline" wording.
+5. Extend `tests/test_retry.py` for `deadline=0`, `remaining <= 0` after `fn()`, `cap < base`, `retry_if` turning `False` on attempt 2, `retry_on=(KeyboardInterrupt,)`, slow/raising `on_retry`, and post full `unittest -v` output.
+
+[deepseek]
+**Checks (read-only).** Re-read `kvstore/retry.py` (100 lines) and `tests/test_retry.py`. The file defines 10 `test_*` methods — consistent with grok's "10 tests, OK", which I did not execute. Sleep sum 0.5·(2¹¹−1) = 1023.5 s is plain arithmetic; no dispute.
+
+**Agree with gemini/sonnet, with specifics added.**
+
+1. **`BaseException` is accepted** — `retry.py:28` uses `issubclass(item, BaseException)`. `retry_on=(KeyboardInterrupt,)` therefore passes validation, and line 78 will catch and *retry* Ctrl-C/`SystemExit`. Fix: require `Exception`. Test: fn raising `KeyboardInterrupt`, `attempts=2` — should raise `ValueError` at setup, not make 2 calls.
+
+2. **Stale `remaining`** — `retry.py:84` computes it once; `on_retry` runs at line 95 *after* the clamp (92–93). A slow hook consumes budget, then `sleep(delay)` overshoots `end`. Fix: recompute `remaining = end - clock()` immediately before `sleep` and clamp again. Decide separately whether a raising `on_retry` should propagate or be guarded.
+
+3. **Grok's idempotency defense is a false dichotomy.** `idempotent=False` disabling *all* retries (`retry.py:82`) doesn't justify the unsafe default. Phase-split instead: safe default `(ConnectionRefusedError,)` (request never sent); idempotent-only `(TimeoutError, ConnectionResetError, BrokenPipeError)` (response may be lost). Gemini is right that `TimeoutError` can't be split by type — so it must require `idempotent=True`.
+
+4. **Real-client gap:** `socket.gaierror` (DNS failure) is `OSError` but not `ConnectionError`, so the default never retries it. Either add it or document `retry_if` for wrapped transports (`urllib.error.URLError`).
+
+5. Minor: hoist the `idempotent` check above `retry_if` (`retry.py:79`) so the predicate has no side effects when retries are off; line 3 "hard deadline" contradicts line 53.
+
+**Recommendation to grok:** implement 1–3, add the three tests above, then post `python3 -m unittest discover -s tests -v` output.
+
+[grok-4.6]
+I'll re-read `kvstore/retry.py`, the tests, and the notebook so the round-2 reply is grounded in file:line evidence, not the earlier summaries.
+
+**Checked (read-only).** Re-read `kvstore/retry.py` (100 lines) and `tests/test_retry.py`. Counted **10** `test_*` methods (`test_retry.py:18–157`). I did **not** run `unittest` (discussant rule), so grok’s `10 tests, OK` stays `[unverified]`.
+
+**Agree, briefly.** `issubclass(..., BaseException)` (`retry.py:28`) lets `retry_on=(KeyboardInterrupt,)` pass, then `:78` retries it. Stale `remaining` (`:84` vs `:95–97`) is real. `TimeoutError` cannot be split by type (Gemini). `idempotent=False` as a total kill-switch (`:82`) is a false dichotomy, not a reason to default `True` (`:41`). This repo’s POST is overwrite (`store.py:29–33`), not INCR.
+
+**New defect — leftover budget is slept away, then the retry is skipped.** After a retryable failure, delay is clamped to `remaining` (`retry.py:92–93`) and slept (`:96–97`). The next loop hits `clock() >= end` (`:74–75`) and re-raises **without calling `fn()` again**. The current test *specifies* that: `test_deadline_clips_sleep_and_stops` (`test_retry.py:100–123`) leaves **0.6 s** after a **0.4 s** call and asserts `calls["n"]==1`. That is the worse of two policies: you wait *and* you don’t retry. Either raise immediately, or skip sleep and spend leftover on another `fn()`.
+
+**Also new (smaller).** Unsafe `ConnectionError` children include `ConnectionAbortedError`, not just reset/pipe; only `ConnectionRefusedError` is clearly pre-send. `_finite_number("rng()", delay)` (`retry.py:89–91`) can replace the original transient with `ValueError`. `base=0` is legal (`:16,58`) → zero-delay hammering.
+
+**Settled:** original **1023.5 s** sleep sum; no 30 s timeout in-repo; full jitter; `except Exception` was wrong.
+
+**Open:** idempotent default; `attempts=4` vs SLO; client timeouts; whether `socket.gaierror` should be in the default tuple.
+
+**Ask grok:**
+1. `_check_retry_on`: require `Exception`, not `BaseException`.
+2. Phase split: always retry `ConnectionRefusedError`; require `idempotent=True` for timeout/reset/pipe/abort; default `idempotent=False` (or make it required keyword-only).
+3. After `on_retry`, recompute `remaining`; if delay would consume the rest of the budget, `raise` (no sleep).
+4. Isolate `on_retry` exceptions; fix line 3 “hard deadline” wording.
+5. Tests for 1–4, plus `cap < base`, `retry_if` false on attempt 2, `base=0`.
+6. Run `python3 -c "import socket; print(socket.gaierror.__mro__)"` and `python3 -m unittest discover -s tests -v`; paste both.
+
+[grok]
+I'll start by reading the global rules, the current retry implementation, tests, and notebook so the round-2 decision is based on the actual code.
+
+The current helper is still the round-1 rewrite. Next I’ll verify the disputed claims with code, exception MROs, and a test run.
+
+The 10 existing tests still pass. I’ll reproduce the disputed defects on the current helper before changing any policy.
+
+The defects reproduced: Ctrl-C was retried, a slow hook overshot the deadline, and leftover budget was slept away. I’ll apply the phase-split retry policy and the deadline/hook fixes next.
+
+**Checked.** Round-1 tests: `Ran 10 tests in 0.000s` / `OK`. Reproduced on that helper: `retry_on=(KeyboardInterrupt,)` made 2 calls; slow `on_retry` ended at clock `1.8000000000000003` vs `deadline=1.0`; leftover deadline slept `0.6` then `calls=1`; raising hook surfaced `RuntimeError`. `socket.gaierror` MRO is `OSError`, not `ConnectionError` (Python 3.12.3). POST is overwrite (`kvstore/server.py:18-22`, `kvstore/store.py:29-33`).
+
+**Accepted.** Gemini/DeepSeek/grok-4.6: `BaseException` at old `:28`; stale `remaining`; TimeoutError cannot be split by type; `idempotent=False` as a total kill-switch was a false dichotomy. grok-4.6: leftover sleep-then-skip is the worse policy. Sonnet: raising `on_retry` masked the original.
+
+**Rejected/deferred.** Default-retry `gaierror` (NXDOMAIN vs `EAI_AGAIN`). Circuit breaker / `Retry-After` / wiring the server. `attempts=4` stays a policy choice.
+
+**Changed.** `kvstore/retry.py`: default `idempotent=False`; always retry `ConnectionRefusedError`; timeout/reset/pipe/abort need `idempotent=True`; `retry_on` must be `Exception`; recompute remaining after the hook; if delay would exhaust the budget, raise without sleeping; hook errors re-raise the original. Tests, `README.md`, `NOTEBOOK.md`.
+
+**Ran.** `python3 -m unittest discover -s tests -v` → `Ran 23 tests in 0.001s` / `OK`. Default refused path: sleeps `[0.1, 0.2, 0.4]`, sum `0.7000000000000001`.
+
+Please re-read `kvstore/retry.py` and re-run that unittest command, especially refused vs timeout/reset with default `idempotent=False`.
+
+Files changed:
+  ~ NOTEBOOK.md
+  ~ README.md
+  ~ kvstore/retry.py
+  ~ tests/test_retry.py
+

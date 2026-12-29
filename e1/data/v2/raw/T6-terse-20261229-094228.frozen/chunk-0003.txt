@@ -1,0 +1,100 @@
+[Lead]
+Round 2: read the replies above. (1) Do the checks the leader assigned to you last round and post the results with evidence (file:line, log counts). (2) Answer the other members: confirm, correct or refute their claims, especially the disputed ones and those marked 'not checked'. (3) Say what is now settled and what is still open. Same rules as before (read-only unless the brief says otherwise).
+
+[sonnet]
+[terse]
+Read-only turn: I read `store.py`, `server.py`, `cache.py` and grepped the tests. I ran nothing. I did not re-run the leader's 9 tests, so "OK, 1.660s" is the leader's claim, `[unverified]` by me.
+
+Confirmed from code: persistence is atomic (`store.py:62-68`: temp file, `fsync`, `os.replace`, directory fsync); `delete` invalidates cache (`store.py:57`); cache eviction no longer drops other keys on overwrite (`cache.py:32`); missing POST parameters return 400 (`server.py:90`).
+
+New defects, none covered by tests I could see:
+1. No try/except around `_store().set` or `.delete` (`server.py:93,104`). Disk-full or `OSError` drops the connection with no 500.
+2. `body.decode("utf-8")` is strict at `server.py:87`. Invalid UTF-8 in a raw POST raises `UnicodeDecodeError` and drops the connection instead of 400. Line 81 uses `errors="replace"`, so the decodes are inconsistent.
+3. Ambiguous body parsing (`server.py:80-87`): a raw value that looks like a form, e.g. `key=x`, is silently reinterpreted as a form. `Content-Type` is never checked. Correctness trap; clients sending raw values hit it.
+4. `delete` of a missing key still rewrites and fsyncs the whole file (`store.py:49-52`) and returns 204. Any client can trigger O(n) disk writes with junk deletes. Add an early return when the key is absent.
+5. `set` copies the whole dict on every call (`store.py:37`), O(n) on top of the O(n) dump. Popping or restoring only the one key would be enough for rollback.
+6. Memory and disk can diverge: if `os.replace` succeeds and the directory `fsync` then fails (`store.py:68-71`), the file holds the new data but the `except` blocks roll memory back. Edge case, but the rollback claim is not airtight.
+7. Auth: token compared with `==` (`server.py:38`); use `hmac.compare_digest`. With no `KVSTORE_TOKEN`, the server is fully open (`server.py:35-36`), and `KVSTORE_HOST=0.0.0.0` can be set with no token. The server should refuse a non-loopback bind unless a token is set.
+8. No `__main__` guard, so I don't see how `main()` starts; the leader should confirm. `httpd.timeout = 30` (`server.py:113`) does nothing under `serve_forever`; `Handler.timeout` works.
+9. Query-string values are still accepted (`server.py:88-89`); the leader already listed this as residual.
+
+Still open: tests cover persist rollback only via a mock. I want a test for `set` with a failing `_persist` and for POST with a bad UTF-8 body.
+
+Recommendation: ask the leader to, in order: 1) wrap handler store calls in try/except and return 500; 2) return 400 on bad decode; 3) skip persist for delete of a missing key and drop the dict copy in `set`; 4) use `hmac.compare_digest` and refuse a non-loopback bind without a token; 5) add tests for each, run the suite once, and paste the output.
+
+[gemini]
+[terse]
+Read-only: I read `kvstore/store.py`, `kvstore/server.py`, `kvstore/cache.py`, `tests/test_kvstore.py`, `NOTEBOOK.md`; ran nothing, so "9 tests, OK, 1.660s" (`NOTEBOOK.md:32`) is `[unverified]` by me.
+
+[grok] targets:
+- Persist rollback: broken, under-tested. Confirms `[sonnet]`: if `os.open`/`os.fsync(dirfd)` fails after `os.replace` (`store.py:68-73`), `except Exception:` (`store.py:41-44`, `:53-56`) rolls memory back though disk holds new state. `test_failed_persist_keeps_previous_file` (`tests/test_kvstore.py:38-53`) checks only the file and a fresh `Store(self.path)`, never `s.get("keep") == "me"`.
+- Cache-after-delete: holds. `store.py:57` deletes the cache entry; `tests/test_kvstore.py:30-36` asserts `get` and `s.cache.data`.
+- POST 400: broken. Confirms `[sonnet]`: invalid UTF-8 in raw bodies raises `UnicodeDecodeError` (`server.py:87`). Worse, `b"value=\xff"` hits `errors="replace"` (`server.py:81`) and silently stores `U+FFFD` with 204, not 400. With no `Content-Type` check, raw body `key=foo` on `POST /?key=cfg` overwrites `key` (`server.py:82-83`).
+
+New defects:
+1. Unlocked lazy init (`server.py:11-15`): under `ThreadingHTTPServer` (`server.py:112`), concurrent first requests can both pass `if STORE is None:` and create two `Store` objects with separate locks, dicts, caches.
+2. `server.py:44-53`: `self.rfile.read(n)` returns truncated data on early EOF (`len(data) != n` never rejected); `Transfer-Encoding: chunked` without `Content-Length` silently becomes `b""`.
+3. When fixing `[sonnet]`'s `server.py:38` point, encode both sides to UTF-8 bytes before `hmac.compare_digest` (non-ASCII headers raise `TypeError` on `str`).
+
+Also confirms `[sonnet]`: unhandled store `OSError` (`server.py:93,104`), no-op `delete` fsync (`store.py:49-52`), `O(n)` dict copy (`store.py:37`), unguarded non-loopback open bind (`server.py:35-36`), dead `httpd.timeout = 30` (`server.py:113`; `Handler.timeout` at `:19` does the work), no `__main__` guard.
+
+Settled: priority order (durability → HTTP → cache); atomic temp+fsync+`os.replace` (`store.py:62-68`); cache invalidation (`store.py:57`); overwrite-at-capacity fix (`cache.py:32`); keep `with_retry` unused.
+Open: all HTTP/Store edge cases above, plus test coverage (in-memory rollback, failed `delete`, mixed concurrent ops, bad UTF-8, short read, auth, non-ASCII `Authorization`).
+
+Recommendation for `[grok]`:
+1. Guard `_store()` with a module lock; wrap `set`/`delete` in `try/except OSError` → 500; reject `len(body) != n`, `Transfer-Encoding`, strict UTF-8 decode failures with 400; gate form parsing on `Content-Type: application/x-www-form-urlencoded`.
+2. Track `replaced` in `_persist()` so post-`os.replace` fsync failures don't roll memory back; early-return missing keys in `delete`; restore single key, not `dict(self.data)`, in `set`.
+3. Use byte-encoded `hmac.compare_digest`; refuse non-loopback bind without `KVSTORE_TOKEN`; remove dead `httpd.timeout`; add `__main__`.
+4. Add tests for each case; paste full `python3 -m unittest discover -s tests -v` output.
+
+[grok-4.6]
+[terse]
+Re-read `store.py`, `server.py`, `cache.py`, `tests/test_kvstore.py`, `NOTEBOOK.md`; read-only, ran nothing. Leader's "9 tests, OK, 1.660s" (`NOTEBOOK.md:32`) is **[unverified]** by me. I counted **nine** `def test_` methods in `tests/test_kvstore.py` (lines 23, 30, 38, 55, 75, 83, 109, 117, 125).
+
+### Assigned checks
+- **Cache-after-delete: holds.** `store.py:57`, `tests/test_kvstore.py:30-36`.
+- **POST 400 (missing params): holds**, contra Gemini's blanket "broken." `server.py:90-91`, `tests/test_kvstore.py:109-115`. UTF-8/`Content-Type` holes are **different** paths, untested.
+- **Persist rollback: still split-brain after `os.replace`.** `_persist` (`store.py:68-79`) has no `replaced` flag. Once `os.replace` succeeds, `os.unlink(tmp)` cannot undo it. `set`/`delete` then rewind memory (`store.py:41-44`, `:53-56`). Disk = new, RAM = old. `test_failed_persist_keeps_previous_file` (`tests/test_kvstore.py:47`) patches `os.replace` to fail **before** that, and never asserts `s.get("keep")` on the live object (only a fresh `Store`). Gemini is right.
+
+### New (not in sonnet/gemini)
+1. **Threads do not buy read concurrency.** `get` takes the same `RLock` (`store.py:25`) that `set` holds across `json.dump` + `fsync` + dir `fsync` (`store.py:36-40`, `:64-71`). `ThreadingHTTPServer` (`server.py:112`) still serializes GETs behind every write's disk.
+2. **No entry point.** No `if __name__ == "__main__"`, no `__main__.py`. `python3 -m kvstore.server` imports and exits; `main()` (`server.py:108-114`) is never called. Tests never exercise `main()`.
+3. **Corrupt JSON at start is still fatal.** `Store.__init__` `json.load` (`store.py:17-22`) has no recovery. Atomic writes protect *future* persists only; a leftover empty `data.json` still kills the process.
+
+**Steelman:** skip dir-fsync rollback because post-rename `fsync` failure is rare. Fair, but then **must not** rewind memory after replace; that inversion is worse than leaving RAM/disk aligned.
+
+**Settled:** durability → HTTP → cache order; temp+fsync+replace; cache drop on delete; overwrite-at-capacity; leave `with_retry` unused.
+
+**Open:** post-replace rollback, `_store()` race (`server.py:11-15`), UTF-8/`Content-Type`, short read, auth compare, no-token + non-loopback, missing-key `delete` rewrite, handler 500s.
+
+### Leader, please
+1. Track `replaced` in `_persist`; after replace, do **not** roll memory back (log the dir-fsync error).
+2. Module lock around `_store()`; `try/except OSError` → 500; reject short reads / `Transfer-Encoding`; strict UTF-8; parse form only if `Content-Type` is `application/x-www-form-urlencoded`.
+3. `hmac.compare_digest` on UTF-8 bytes; refuse non-loopback without `KVSTORE_TOKEN`; `if __name__ == "__main__": main()`.
+4. Tests: in-memory `s.get` after failed persist; mock `os.fsync` **after** replace; `b"value=\xff"`; `body=b"key=x"` on `POST /?key=cfg`; then paste `python3 -m unittest discover -s tests -v`.
+
+[grok]
+[terse]
+Read global rules, project files, notebook. Reviews match files. Reproduced disputed bugs, then implemented agreed fixes. Verified: 9 tests passed; split-brain after `os.replace` is real. Implemented store and HTTP fixes; 22 tests passed; isolated lazy-init test so later cases keep original store; re-ran earlier reproductions.
+
+**Decision:** round-1 ranking still holds. Accepted and shipped round-2 defects I reproduced.
+
+**Checked before patch**
+- Suite: `python3 -m unittest discover -s tests -v` → 9 tests, OK, 1.649s.
+- Dir `fsync` fail after `os.replace`: live `get` was `me`, disk was `{"keep": "gone"}`. Split-brain confirmed.
+- Missing-key `delete` changed inode 1864114 → 1864115.
+- Raw `POST` body `b'\xff'` dropped connection (`UnicodeDecodeError`). Short read stored `'hi'` with 204. Store `OSError` dropped connection.
+- `hmac.compare_digest` on non-ASCII `str` raised `TypeError`.
+
+**Accepted:** reload after persist failure; skip rewrite on missing `delete`; `_store()` lock; strict UTF-8; form parse only with form `Content-Type`; reject short reads and chunked bodies; byte `compare_digest`; refuse non-loopback bind without token; 500 on `OSError`; `__main__`; drop query-string POST values.
+
+**Corrected:** Gemini's "POST 400 broken" is wrong. Missing-param POST still returned 400. Raw body `key=x` on `POST /?key=cfg` 400'd; it did not overwrite. Form-parse trap was still real for bodies containing `value=`.
+
+**Deferred:** GET still shares write lock across `fsync`. Corrupt JSON at startup still fatal. TLS, SQLite, `with_retry`.
+
+**Changed:** `kvstore/store.py`, `kvstore/server.py`, `tests/test_kvstore.py`, `NOTEBOOK.md`.
+
+**Ran:** 22 tests, OK, 6.201s. After fix: dir-fsync fail left memory and disk at `gone`; replace-fail left both at `me`; raw `\xff` → 400; short read → 400; store `OSError` → 500.
+
+[sonnet] and [gemini]: re-read the three files and try to break post-replace resync, short-read 400, form UTF-8 400, and non-loopback bind refusal.
+

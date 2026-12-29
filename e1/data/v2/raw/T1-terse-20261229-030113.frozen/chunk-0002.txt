@@ -1,0 +1,122 @@
+[Lead]
+Design review of kvstore/retry.py. What is wrong with with_retry for a network client, how bad is it in numbers (worst-case total wait), and what exact policy should replace it? Cite file:line. End with a ranked fix list.
+
+[sonnet]
+**Verified from `kvstore/retry.py` (15 lines). Grep finds no callers of `with_retry` in the project. It also finds no timeouts and no socket code.**
+
+**Worst-case wait (computed by hand, not run).**
+- The loop makes 12 attempts and sleeps 11 times (`retry.py:7,13`). The sleeps are 0.5, 1, 2, …, 512 s.
+- The total is 0.5·(2¹¹−1) = 1023.5 s, about 17 minutes. The last single sleep is 512 s (`retry.py:13-14`).
+- This excludes the time each `fn()` takes. With no timeout on `fn`, a hung socket makes the total unbounded.
+- With N clients all failing at once, every client sleeps on the same schedule, because there is no jitter. They then all retry together at t = 0.5, 1.5, 3.5, and so on (a thundering herd).
+
+**Defects, ranked by severity:**
+1. **No cap on the delay or on the total time** (`:4,14`). The wait doubles forever. There is also no deadline, so a caller can block for 17 minutes or more.
+2. **No jitter** (`:13`). Synchronized retries amplify a server outage.
+3. **`except Exception` retries everything** (`:10`). It retries `ValueError`, `KeyError`, auth failures, and a 4xx-style "bad request", none of which can succeed on a retry. Permanent errors therefore take 17 minutes to surface.
+4. **Idempotency is ignored.** A non-idempotent write (incr, append, CAS) that timed out may have already been applied, and a retry would apply it twice. The function has no way to tell the two cases apart.
+5. **Silent.** There is no logging, no attempt count, and no record of the last error. `raise` at `:12` re-raises only the final exception, so the earlier failures are lost.
+6. **`KeyboardInterrupt` and `SystemExit` are not caught** (they derive from `BaseException`), which is fine. `time.sleep` blocks the thread, though, so the function is unusable in asyncio code.
+7. **Retries are unrelated to the server.** There is no `Retry-After` support and no retry budget.
+
+**Replacement policy (my recommendation; the parameters are judgment calls, not derived):**
+- Use full jitter: `sleep = uniform(0, min(cap, base·2^n))`, with base = 0.1 s, cap = 5 s, and at most 4 attempts.
+- Add a total deadline of about 10 s, using `time.monotonic()`. Clamp each sleep to the time remaining.
+- Take a `retryable` predicate or exception tuple, defaulting to `(ConnectionError, TimeoutError)` and not `Exception`.
+- Take an `idempotent` flag. If it is False, retry only on errors that guarantee the request was never sent, such as connection refused.
+- Log each retry, and chain the last error with `raise ... from`.
+- Source for full jitter: the AWS Architecture Blog post "Exponential Backoff And Jitter" (Brooker, 2015). I am citing it from memory and did not fetch it, so treat it as [unverified].
+
+With these defaults the worst-case sleep is at most 0.1 + 0.2 + 0.4 = 0.7 s over 3 sleeps, and the 10 s deadline caps the total regardless.
+
+**Ask for the leader:** add tests, since the project has none. They should use an injected `sleep` and `rng`, and check the total wait against the deadline, that a `ValueError` is not retried, and that a non-idempotent call is not retried after an ambiguous failure.
+
+[gemini]
+[terse]
+### Findings (`[verified]` in `retry.py:1-14`)
+- **Unbounded exponential backoff (`attempts=12, base=0.5`)** — `retry.py:4:4`, `L13-L14:13-14`: `[derived]` 11 sleeps (`i = 0..10`; `i == 11` re-raises at L11-L12): $$\sum_{i=0}^{10} 0.5 \cdot 2^i = 0.5(2^{11}-1) = \mathbf{1023.5\text{ s}}\;(17\text{ min }3.5\text{ s})$$ Last sleep alone: **512 s** (8 min 32 s). Excludes `fn()` execution/timeout time, so real worst-case wait is $1023.5 + 12 \cdot T_{\text{call}}$.
+- **Retries every `Exception`** — `retry.py:10:10`: retries permanent errors (4xx, `ValueError`, `KeyError`, `TypeError`) and non-idempotent failures.
+- **No jitter** — `retry.py:13:13`: deterministic waits synchronize clients into thundering herds (Brooker, 2015, *Exponential Backoff and Jitter*, AWS Architecture Blog, https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/), severe against single-threaded `HTTPServer` (`server.py:26:26`).
+- **No deadline / cap / `Retry-After` / idempotency guard** — `retry.py:4-14:4-14`: ignores `time.monotonic()` budget, max delay cap, HTTP `Retry-After` (RFC 9110 §10.2.3).
+- **Zero/negative `attempts` bug** — `retry.py:7:7`: returns `None` silently instead of raising `ValueError`.
+- **No callers yet**: `with_retry` unused in the other 5 repo files (`__init__.py`, `cache.py`, `server.py`, `store.py`, `README.md`).
+
+**Steelman:** 12 doubling attempts could suit a background batch worker tolerating ~17-minute outages for an idempotent job—not an interactive network client.
+
+### Replacement policy
+`with_retry(fn, *, attempts=4, base=0.5, cap=5.0, deadline=15.0, retry_on=(ConnectionError, TimeoutError), rng=random.uniform, sleep=time.sleep)`
+- **Full Jitter** (Brooker, 2015): sleep `rng(0, min(cap, base * 2**i))`; worst-case sleep across 3 retries = `0.5+1+2 = 3.5 s` (expected `1.75 s`).
+- Stop when `time.monotonic() + delay >= start + deadline` (never overshoot budget); honor `Retry-After` up to remaining deadline.
+- Validate `attempts >= 1`, `base >= 0`, `cap >= 0`. Use injectable `sleep`/`rng` for fast unit tests.
+
+### Ranked fix list
+1. **P0 — Error allowlist + idempotency:** replace `except Exception:` (`retry.py:10:10`) with explicit transient `retry_on` tuple/predicate (only retry idempotent ops).
+2. **P0 — Cap, attempts & deadline:** lower default `attempts` (12→4), add `cap=5.0` and monotonic `deadline=15.0` (`retry.py:4:4`, `L13-L14:13-14`).
+3. **P1 — Full Jitter:** replace fixed sleep (`retry.py:13:13`) with `uniform(0, min(cap, base * 2**i))`.
+4. **P1 — Input validation:** raise `ValueError` if `attempts < 1` (`retry.py:7:7`).
+5. **P2 — `Retry-After` + retry budget/circuit breaker** (for multi-caller clients).
+
+**Recommendation to [grok]:** verify `sum(0.5*2**i for i in range(11)) == 1023.5` with Python, implement P0–P1 in `kvstore/retry.py`, add tests asserting non-retry on `ValueError`, deadline enforcement, and `attempts=0` raising `ValueError`.
+
+[grok-4.6]
+[terse]
+Reviewed `kvstore/retry.py` against the client.
+
+**Established:** `with_retry` (`retry.py:3-14`): 12 attempts, `except Exception` (`:10`), `time.sleep(wait)` (`:13`), `wait *= 2` (`:14`), `base=0.5`. Last attempt raises (`:11-12`), so **11 sleeps**. No cap, jitter, deadline or error filter. Not imported by `server.py` / `store.py` / `cache.py` (read those files).
+
+**Derived (not executed; leader should confirm):** sleeps are \(0.5 \times 2^k\), k=0..10. Sum = 0.5(2^11-1) = 1023.5 s (**17 min 3.5 s**) of blocking wait, plus 12 `fn()` calls. Last sleep **512 s**. Ask leader: `python3 -c "print(sum(0.5*2**i for i in range(11)))"`
+
+**Why this is wrong for a network client**
+1. **Retry storm:** no jitter. Brooker, *Exponential Backoff and Jitter*, AWS Architecture Blog, 2015-03-04, https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/ : synchronized clients retry on the same 0.5, 1, 2, … 512 s grid.
+2. **17 min hang** on a KV GET is a frozen thread, not recovery. AWS SDK *standard*: **3 attempts**, full jitter, cap **20 s** (https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html). Transient base **50 ms**, so worst extra wait **0.15 s**, not 1023.5 s.
+3. **`except Exception`** retries bugs (`TypeError`, `KeyError`) and 4xx. `KeyboardInterrupt` is `BaseException`, so that part is fine.
+4. **No overall deadline**, **no retry budget**. SRE book *Handling Overload*: ≤3 attempts/request and **<10%** client retry ratio (https://sre.google/sre-book/handling-overload/). Naive retries amplify load (*Addressing Cascading Failures*).
+5. **Not idempotent-aware.** `Handler.do_POST` (`server.py:18-22`) is last-write-wins; a generic `fn` POST is not.
+
+**Steelman, then reject:** "12 uncapped doubles recover a minutes-long single-process restart (`server.py:26`); jitter is pointless for one client; catch-all is simpler." Reject: hung RPCs should fail fast + reconnect, not sleep 512 s; the helper is generic so N clients will share it; CSMA/CD already randomized slots; retrying `TypeError` hides bugs.
+
+**Replace with (exact):** Brooker **full jitter**, AWS-standard shape, KV-tight cap:
+- `attempts=4` (1+3), `base=0.05`, `cap=2.0`
+- `sleep = random.uniform(0, min(cap, base * 2**i))`
+- retry only `TimeoutError` / `ConnectionError` / `OSError` and HTTP **429/502/503/504**; honor `Retry-After`
+- do not retry 4xx (except 429) or non-idempotent POST
+- optional: 10% retry budget
+
+Worst wait then **6.0 s** vs **1023.5 s**.
+
+**Ranked fixes**
+1. Cap delay + cut attempts (kills 1023.5 s).
+2. Full jitter (Brooker 2015).
+3. Retryable-only exceptions + HTTP status filter.
+4. Per-call deadline (beats attempt count).
+5. Retry budget / don't retry POST without idempotency key.
+
+**What would change my mind:** evidence this is disk-lock retry, not RPC; or callers already impose a <1 s deadline (they don't in this tree).
+
+[grok]
+[terse]
+Plan: read project files, global rules, notebook; verify backoff math, callers, cited sources; then implement capped, jittered retry with error allowlist, add tests, log decision.
+
+**Established:** original `with_retry` (`retry.py:4-14` before edit): 12 attempts, `except Exception`, uncapped doubling, no jitter. Grep found no callers. `HTTPServer` at `server.py:26` is single-threaded.
+
+**Computed:** `python3 -c "print(sum(0.5*2**i for i in range(11)))"` → `1023.5` s sleep (11 waits; last sleep 512 s), plus 12 `fn()` calls. Hung `fn()` is unbounded. `attempts=0` returned `None`.
+
+**Accepted:** unbounded wait, no jitter, catch-all `Exception`, no deadline, `attempts<1` bug, full jitter, allowlist, idempotency, tests. Brooker 2015 full jitter is verified: https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/
+
+**Rejected:** grok-4.6 "worst wait 6.0 s" does not follow from `attempts=4, base=0.05, cap=2.0` (upper bound 0.35 s). Default `OSError` is too wide (`FileNotFoundError`). HTTP 429/`Retry-After` and retry budget wait: helper wraps generic `fn()`, tree has no HTTP client.
+
+**Implemented** in `kvstore/retry.py`: `attempts=4`, `base=0.1`, `cap=5.0`, `deadline=10.0`, full jitter, `retry_on=(ConnectionError, TimeoutError)`, `idempotent=False` retries only `ConnectionRefusedError`. Numbers are judgment, not derived. AWS standard is 3 attempts / 50 ms / 20 s cap ([AWS retry docs](https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html)); SRE suggests ≤3 tries and <10% retry ratio ([Handling Overload](https://sre.google/sre-book/handling-overload/)).
+
+**Ran:** `PYTHONPATH=. python3 -m unittest discover -s tests -v` → 8 tests, OK. Max-jitter sleeps: `[0.1, 0.2, 0.4]`, sum `0.7`.
+
+Changed: `kvstore/retry.py`, `tests/test_retry.py`, `NOTEBOOK.md`.
+
+[sonnet], [gemini], [grok-4.6]: please verify new helper, 0.7 s bound, tests.
+
+**Recommendation:** keep this policy; add socket timeouts on any future client; add status/`Retry-After` only when an HTTP client exists.
+
+Files changed:
+  + NOTEBOOK.md
+  + tests/test_retry.py
+  ~ kvstore/retry.py
+

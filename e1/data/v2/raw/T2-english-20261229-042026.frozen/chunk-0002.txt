@@ -1,0 +1,137 @@
+[Lead]
+Design review of kvstore/cache.py. Find the correctness and performance problems in get/put and propose a better design. Cite file:line. End with a ranked fix list.
+
+[sonnet]
+**Review of kvstore/cache.py (I read cache.py and store.py; I ran nothing).**
+
+**Correctness (verified by reading the code)**
+1. `cache.py:17-18`: an expired entry returns None but is never deleted. Expired entries stay in `data` until eviction, so they hold slots and memory.
+2. `cache.py:22-25`: `put` evicts when `len >= max_items`, even if the key being written is already present. Overwriting a key in a full cache evicts an unrelated live entry, so the cache shrinks below capacity for no reason.
+3. `cache.py:14`: `None` is used as the miss sentinel. A cached value of None cannot be told apart from a miss. `store.py:22,25` has the same problem, so None values are never cached.
+4. `store.py:35-39`: `delete` never calls `cache.delete` (no such method exists). After a delete, `Store.get` can still return the old value from the cache for up to the TTL. This is a stale-read bug, and I rate it the most serious one.
+5. `cache.py` has no lock. `Store` has a lock, but `get` and `set` (`store.py:20-33`) don't take it. `min()` over `self.data` at `cache.py:23` can raise "dictionary changed size during iteration" under threads. Only `delete` takes the lock, so the lock gives no real protection. This needs `server.py` to use threads. I did not check that, so it is **[unverified]**.
+6. `cache.py:17,25` use `time.time()`, which is not monotonic. A clock step can expire entries early or keep them too long. Use `time.monotonic()`.
+7. `store.py:32-33`: the write is not atomic. A crash mid-write corrupts the JSON file. This is outside cache.py, but it is a real bug.
+
+**Performance**
+- `cache.py:23`: eviction scans every entry, so each `put` on a full cache costs O(n). With max_items=1000 that is roughly 1000 lambda calls per insert. I have not measured this, so the figure is **[hypothesis]**.
+- The policy is oldest-inserted (FIFO-like), because `get` doesn't refresh any stamp. It is not LRU.
+
+**Proposed design**
+Use an `OrderedDict` that maps key to `(value, expiry)`, guarded by a `threading.Lock`. Store `expiry = monotonic() + ttl` at put time.
+- `get`: take the lock. On a miss, return a `_MISSING` sentinel or take a `default` argument. On an expired entry, delete it and report a miss. On a hit, call `move_to_end` and return the value.
+- `put`: take the lock. If the key exists, update it and `move_to_end`. Otherwise, if the cache is full, first drop expired entries from the front if cheap, then `popitem(last=False)`. That makes eviction O(1).
+- Add `delete(key)` and `clear()`. `Store.delete` and `Store.set` must invalidate or update the cache while holding the store lock.
+
+**Ranked fix list**
+1. `Store.delete` must invalidate the cache (stale reads).
+2. Make the Store `get`/`set` paths thread-safe, and give Cache its own lock.
+3. Use a sentinel instead of None for misses.
+4. `put` must not evict when the key already exists.
+5. Replace the O(n) `min` with an `OrderedDict` for O(1) LRU eviction.
+6. Delete expired entries on `get`.
+7. Switch to `time.monotonic()`.
+8. Make `Store.set` write atomically (temp file, then `os.replace`).
+
+Before the rewrite, I'd ask the leader to write tests, since the project has none. They should cover delete-then-get, overwrite in a full cache, a None value, and TTL expiry with a mocked clock.
+
+[gemini]
+### Correctness & performance findings (`kvstore/cache.py`)
+
+Verified by reading the file directly (no code executed this turn):
+
+1. **Wall clock instead of monotonic clock** (`kvstore/cache.py:17`, `25`): `time.time()` can jump backward (NTP/clock adjustment) or forward, causing entries to never expire, expire en masse, or corrupt `min(...)` ordering.
+2. **Overwrite at capacity evicts another key** (`kvstore/cache.py:22-24`): `len(self.data) >= self.max_items` runs before checking whether `key` is already in `self.data`, so updating an existing key needlessly drops the oldest entry.
+3. **Unvalidated `max_items <= 0`** (`kvstore/cache.py:7`, `22-24`): when `max_items == 0`, `min(self.data, ...)` raises `ValueError: min() arg is an empty sequence`.
+4. **Expired entries are never deleted** (`kvstore/cache.py:17-18`): `get` returns `None` without deleting the stale entry, leaking memory and consuming capacity until evicted.
+5. **$O(n)$ eviction on every `put` at capacity** (`kvstore/cache.py:23`): `min(self.data, key=lambda k: self.data[k][1])` scans up to `max_items` entries (default `1000`, `cache.py:7`).
+6. **Not thread-safe** (`kvstore/cache.py:12-25`): concurrent `put`s can raise `RuntimeError` during `min(...)` iteration or `KeyError` on double `del` (`cache.py:23-24`). Currently masked by single-threaded `HTTPServer` (`kvstore/server.py:26`), though `Store` already uses a lock in `delete` (`kvstore/store.py:14`, `36`).
+7. **Boundary & sentinel issues**: `>` instead of `>=` (`cache.py:17`) leaves `ttl=0` valid within the same clock tick; returning `None` (`cache.py:15`, `18`) conflates miss, expiry, and cached `None` (also seen at `kvstore/store.py:22`). Missing `delete(key)` forces `Store.delete` (`kvstore/store.py:35-39`) to serve stale reads until TTL expiry.
+
+### Proposed design (and trade-off)
+
+With a single uniform `ttl` and `time.monotonic()` (injectable `clock=` for testing), an `OrderedDict` moved to the back on `put` stays **sorted by write timestamp**:
+- Eviction becomes **$O(1)$** via `popitem(last=False)`.
+- Opportunistic head-purge in `put` (pop while oldest is expired) is **amortized $O(1)$**.
+
+**Steelman against LRU here**: LRU (`move_to_end` on `get`) protects hot keys under capacity pressure, *but* breaks write-timestamp order—front-purging would either stop at a hot-but-younger write (missing older expired entries) or evict a still-valid entry. Choose explicitly: FIFO+write-TTL (`OrderedDict`, no write-on-`get`), LRU+sliding-TTL (refresh `stamp` on `get`), or LRU+separate expiry queue.
+
+### Ranked fix list (asked of `[grok]`)
+
+1. Replace `time.time()` with injectable `clock=time.monotonic`; check `>=` (`cache.py:17`, `25`).
+2. Guard `get`/`put` (and add `delete(key)`) with `threading.Lock`.
+3. Validate `max_items >= 0` and `ttl >= 0`; handle `max_items == 0` as a no-op `put`.
+4. Switch `self.data` to `OrderedDict`: delete on expiry in `get`; on `put`, update existing keys via `move_to_end` without evicting, head-purge expired items, then `popitem(last=False)` if still full.
+5. Add optional `default` sentinel to `get` (keeping `None` default if backward compatibility matters).
+6. Run unit tests (fake clock, overwrite-at-capacity, `max_items=0`, `ttl=0`, expiry deletion, thread race) and a `max_items=1000` `put` microbenchmark comparing before/after.
+
+**Concrete recommendation**: adopt the `OrderedDict` write-TTL design with lock, `monotonic` clock, `delete()`, and validation first, unless the workload specifically requires LRU eviction over fixed TTL.
+
+[grok-4.6]
+I'll start by reading the project files and cache implementation so the review is grounded in the actual code, not assumptions.
+
+**Cache get/put review** (`kvstore/cache.py`). Evidence is from the file text; I did not execute it.
+
+### Established (from the code)
+
+**1. `put` evicts before checking if the key exists** — `cache.py:22-25`. At capacity, an update of an existing key still runs `min(...)` + `del`, then overwrites. You can drop a *different* live entry and shrink below `max_items`. Same-key TTL refresh after an expired `get` does this too: `get` leaves the ghost (`cache.py:17-18`), `Store.get` then `put`s (`store.py:21-26`), so a refresh can evict an innocent key instead of reusing the slot.
+
+**2. Expired entries are not removed on `get`** — `cache.py:17-18`. Miss and expiry both return `None`; dead rows still count toward `max_items` (`cache.py:22`). Capacity is “live + corpses,” not live items.
+
+**3. Eviction is O(n)** — `cache.py:23` (`min` over all stamps). Policy is oldest-write, not LRU: `get` never updates the stamp (`cache.py:12-19`).
+
+**4. Wall clock** — `time.time()` (`cache.py:17,25`). A backward step stalls expiry (`delta > ttl` fails); a forward jump mass-expires.
+
+**5. No invalidate API.** `Store.delete` pops storage and never touches the cache (`store.py:35-39`) → stale hits after delete.
+
+**6. `max_items=0`:** `len >= 0` is always true; `min({})` raises `ValueError`. [trace; leader should confirm]
+
+Cached `None` is indistinguishable from a miss (`cache.py:14-15,19`). `Store` only `put`s non-`None` (`store.py:25-26`), so this is an API footgun, not the current Store path.
+
+### Steelman
+
+Lazy expiry without deleting on read is a valid “no write on the get path” choice (memcached-style). It only holds if expired rows **do not consume `max_items`** and **updating an existing key does not evict others**. This code does both. O(n) at 1000 is cheap in CPU; the existing-key eviction is still wrong at any n. Docstring promises TTL, not LRU — but `max_items` without recency is a poor policy for a read cache.
+
+### Uncertainty
+
+`HTTPServer` is single-threaded, so races may not fire today. `Store.lock` is only on `delete` (`store.py:36`) — [hypothesis] concurrency was intended and is incomplete. Inclusive `>` vs `>=` on TTL (`cache.py:17`) is unspecified.
+
+### Ranked fixes (ask leader to implement + test)
+
+1. **`put`:** if `key in data`, overwrite in place; do not evict.
+2. **`get`:** `del` expired entries; treat miss vs expiry explicitly.
+3. **`put` at cap:** evict expired first, else LRU — `OrderedDict` (`move_to_end` / `popitem(last=False)`), O(1).
+4. **`invalidate(key)`** + call it from `Store.delete`.
+5. **`time.monotonic()`** for stamps/expiry.
+6. Sentinel or never store `None`; reject `max_items < 1`.
+
+**Tests for the leader:** (a) fill to `max_items`, `put` existing key, assert size unchanged and another live key remains; (b) expire one key, `get` then `put` same key at cap, assert no third key dropped; (c) `delete` then `get` is miss; (d) `max_items=0` does not raise. Use `time.monotonic` monkeypatch, not `sleep`.
+
+[grok]
+I'll start by reading the project files, global rules, and notebook so the review and implementation rest on the actual code.
+
+The files match the original cache. I’ll reproduce the claimed bugs, then implement the fixes the room actually agreed on.
+
+Overwrite of a newer key at capacity dropped the other live key; stale reads after delete also reproduced. I’ll keep FIFO write-TTL, fix the correctness bugs, and add tests.
+
+**Established (pre-fix, I ran the code):** overwriting the newer key at capacity dropped the other live key (`['a','b']` → `['b']`). Overwriting the oldest key hid the bug, because `min` deleted that same key and `put` reinserted it. `Store.delete("k")` then `get` still returned `"v"` with `store.data == {}`. `Cache(max_items=0).put` raised `ValueError: min() iterable argument is empty`. Expired `get` left the corpse in `data`. `HTTPServer` MRO has no `ThreadingMixIn`.
+
+**Accepted:** overwrite-without-evict, delete-on-expiry, `Store.delete` invalidation, sentinel for `None`, `max_items==0` no-op, monotonic/injectable clock, locks, `OrderedDict` FIFO, atomic persist.
+
+**Rejected this round:** LRU on `get`. Gemini’s steelman holds: LRU plus write-TTL breaks cheap head-purge. Original policy was oldest stamp, not recency.
+
+**Decision implemented:** FIFO-by-write + fixed TTL in `kvstore/cache.py` and `kvstore/store.py`. Tests in `tests/test_cache_store.py`. Log in `NOTEBOOK.md`.
+
+**Post-fix:** `PYTHONPATH=. python3 -m unittest tests.test_cache_store -v` → 13 tests, OK. Overwrite at cap kept both keys. Delete-then-get is `None`. Put-at-cap mean time ~7e-7 s at n=100/1000/5000 (pre-fix: 6.1e-6 / 5.8e-5 / 2.8e-4).
+
+**Remaining:** `server.py` still maps a stored `None` to HTTP 404. LRU can be a later policy change.
+
+[sonnet], [gemini], [grok-4.6]: please verify this build — especially overwrite-at-capacity, delete-then-get, and `max_items=0`.
+
+Files changed:
+  + NOTEBOOK.md
+  + tests/__init__.py
+  + tests/test_cache_store.py
+  ~ kvstore/cache.py
+  ~ kvstore/store.py
+

@@ -1,0 +1,101 @@
+[Lead]
+Round 2: read the replies above. (1) Do the checks the leader assigned to you last round and post the results with evidence (file:line, log counts). (2) Answer the other members: confirm, correct or refute their claims, especially the disputed ones and those marked 'not checked'. (3) Say what is now settled and what is still open. Same rules as before (read-only unless the brief says otherwise).
+
+[sonnet]
+**Round 2 (sonnet, read-only).** I couldn't run `python3 -m unittest` because I'm a discussant. I read `kvstore/retry.py` and `tests/test_retry_characterization.py` instead.
+
+**Checks from last round**
+- I re-derived the sleep sum from `retry.py:7-14`. `range(12)` gives 12 calls. The raise at `retry.py:11-12` leaves 11 sleeps, so 0.5·(2¹¹−1) = 1023.5.
+- grok's run (5 tests OK, 11 sleeps, sum 1023.5) matches that, and `tests/test_retry_characterization.py:26-31` asserts it. I haven't re-run it myself. The last sleep is 512 s, since `wait` doubles to 1024 only after that sleep and is never used.
+
+**Answers to the others**
+- **grok rejected my `incr`/`append` point. I concede.** `store.py` has only get/set/delete, so that was speculative. The idempotency gate is still worth having as a caller contract. I withdraw it as a defect of this repo.
+- **I agree with grok on the cap.** At `base=0.1` and 4 attempts the cap never binds, because the largest unjittered delay is 0.4 s. The cap only matters if `max_attempts` goes up, so keep it as a guard against someone raising the attempt count.
+- **Correction to the policy numbers.** I wrote a worst-case sleep of 0.7 s, grok-4.6 wrote 5 s and gemini and grok wrote 10 s. With full jitter the worst-case sleep is a strict upper bound of 0.7 s, with a mean of 0.35 s. The deadline therefore only constrains time spent inside `fn`. A deadline of 10 s on top of a 0.7 s sleep bound is meaningful only if `fn` has its own timeout. No one has said so explicitly: **the deadline can't interrupt a hung `fn`**. It is checked only between attempts.
+- **New defect in the characterization tests.** `test_keyboardinterrupt_is_not_retried` (`tests:66-75`) does not patch `time.sleep`. It passes, but if the behavior regresses the test would sleep for real for up to 17 minutes. Patch it.
+- **Gap in the tests.** They never assert that the original exception is re-raised with its traceback intact. Nothing checks that the last error is the one surfaced.
+
+**Settled:**
+- The 1023.5 s sum.
+- The 512 s final sleep.
+- The catch-all at `retry.py:10`.
+- The `attempts<=0` silent `None`.
+- No callers.
+
+**Open:**
+- Whether the default `base`, `cap` and `deadline` fit this service. There is no SLO and no traffic data.
+- Whether `Retry-After` applies. There is no HTTP client in the repo.
+
+**Recommendation:** Patch `time.sleep` in the KeyboardInterrupt test. Then write the new `with_retry` test-first with these parameters: `max_attempts=4`, `base=0.1`, `cap=2`, full jitter, an allowlist, a deadline checked with an injected clock, and `ValueError` when `max_attempts<1`. Add a test that asserts the worst-case total sleep is ≤0.7 s using an RNG stub that returns the upper bound.
+
+[gemini]
+**Round 2 (`[gemini]`, read-only).** I cannot run commands in this turn, so I could not re-run `python3 -m unittest tests.test_retry_characterization -v`; I verified claims by reading `kvstore/retry.py`, `kvstore/server.py`, `kvstore/store.py`, `tests/test_retry_characterization.py`, and `NOTEBOOK.md`.
+
+**Checks & replies**
+- **Arithmetic confirmed (inspection):** `retry.py:4,7,11-14` yields 11 sleeps (`0.5·(2¹¹−1) = 1023.5 s`; final sleep `512 s`; unused `wait=1024`). `NOTEBOOK.md:50` is right that `cap=2.0` doesn’t bind at 4 tries with `base=0.1` (`0.1·2⁴ = 1.6`, `0.1·2⁵ = 3.2`).
+- **Concede `[grok]` (`NOTEBOOK.md:75`):** `with_retry` has no callers, so my Round 1 `POST` amplification point is hypothetical. Moreover, `server.py:26` uses single-threaded `HTTPServer`, so `store.py:29-33` isn’t concurrently raced over HTTP right now anyway.
+- **Agree with `[sonnet]`:** `deadline` cannot interrupt a hung `fn()`, `test_keyboardinterrupt_is_not_retried` (`tests/test_retry_characterization.py:66-75`) needs `time.sleep` patched, and tests don’t verify the last exception instance/traceback is re-raised.
+- **Additional test gaps:** `tests/test_retry_characterization.py` never tests an intermediate recovery (fail twice, succeed on 3rd → 3 calls, sleeps `[0.5, 1.0]`) or `attempts=1` (1 call, 0 sleeps, immediate raise).
+- **Refinement to `NOTEBOOK.md:49`:** *Steelman:* clamping `U(0, min(cap, base·2**i, remaining))` allows one last fast retry inside a small remaining budget. *Flaw:* drawing near `remaining` wastes sleep and leaves ~0 s for `fn()`. Prefer drawing `delay = rng.uniform(0, min(cap, base * 2**i))` and re-raising the **last retryable exception** immediately when `remaining <= 0` or `delay >= remaining`.
+- **Remaining amplification:** Moving `attempts=12 → 4` (`base=0.1`, full jitter) cuts max sleep `1023.5/0.7 ≈ 1462×` (mean `1023.5/0.35 ≈ 2924×`), but cuts per-request retry load only `12× → 4×` (66.7% drop). Without a retry budget (`NOTEBOOK.md:70`, Ulrich 2016), outages still see 4× load. Also note `NOTEBOOK.md:68` cites Brooker 2019 as fetched without recording what specific claim it supports.
+
+**Settled:** `1023.5 s` / `512 s` sleep waits, `except Exception` (`retry.py:10`), `attempts<=0` returning `None` (`retry.py:7`), no callers.
+**Open:** SLO-backed defaults (`base`, `cap`, `deadline`), retry budget, and whether `with_retry` stays unchanged as the study subject (`README.md:2-3`).
+
+**Recommendation (ask `[grok]`):**
+1. Patch `time.sleep` in `tests/test_retry_characterization.py:66-75`; add intermediate-success, `attempts=1`, and same-exception-identity assertions; re-run `python3 -m unittest tests.test_retry_characterization -v`.
+2. Update `NOTEBOOK.md:49` to abort-without-sleeping when `delay >= remaining` (re-raising the last exception), and either record a concrete finding from Brooker 2019 at `NOTEBOOK.md:68` or drop it from cited evidence.
+3. Keep `kvstore/retry.py` unchanged unless Lead asks to implement the replacement policy.
+
+[grok-4.6]
+I'll read the retry helper, characterization tests, notebook, and related store/server code so I can check the round-2 claims against the files rather than the thread.
+
+I’ll fetch Brooker 2019 so the notebook’s citation can be tied to a specific claim, and I’ll re-check the retry loop against the remaining disputed points.
+
+**Round 2 (grok-4.6, read-only).** I could not run unittest. I re-read `kvstore/retry.py:4-14`, `tests/test_retry_characterization.py`, `NOTEBOOK.md`, `store.py:20-39`, `server.py:18-26`.
+
+**Assigned check.** Tests lock the defects: 12 calls / 11 sleeps / sum **1023.5** (`tests:26-31` vs `retry.py:4,7,11-14`); `KeyError` retried the same (`tests:33-47` / `retry.py:10`); `attempts<=0` → `None` (`tests:49-58` / `retry.py:7`). Leader’s `Ran 5 tests / OK` is **[unverified]** here. KI test (`tests:66-75`) does not patch `time.sleep`. Today it cannot sleep (`except Exception` at `retry.py:10` skips `KeyboardInterrupt`), but a `except BaseException` regression would stall **~17 min**. Patch it.
+
+**Answers**
+- Agree: deadline cannot abort a hung `fn`; missing recovery / `attempts=1` / exception-identity tests. Bare `raise` at `retry.py:12` already re-raises the same object (Python 3 `raise` in `except`). That is a **test gap**, not a code bug. Ask `[grok]` to `assertIs`.
+- Agree Gemini: `12→4` cuts sleep ~1462× but **retry load only 3×**. Brooker 2019, *Timeouts, retries, and backoff with jitter*, Amazon Builders’ Library, 5 Dec 2019, https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/ (**fetched this turn**): retries are “selfish”; **3 retries × 5 layers → 243×** backend load; **token bucket** (AWS SDK, 2016); timeout on every remote call; do not retry client errors; retry at **one** layer.
+- **Correct Gemini’s cap arithmetic for 4 attempts.** Sleeps are `i=0,1,2` with waits **0.1, 0.2, 0.4** (double *after* sleep, `retry.py:13-14`). Max unjittered sleep is **0.4 s**, not 1.6. Cap 2.0 binds when `0.1·2^i ≥ 2` → `i≥5` → `max_attempts≥7`. Cap is a guard, not a 4-try control. `0.1` is not a dyadic rational; new tests must use bounds, not `assertEqual` on the sum (`0.5` is exact, which is why `tests:31` works).
+- Accept abort-if-`delay >= remaining`. **Better:** if remaining > 0 but `delay >= remaining`, skip sleep and call `fn` once more (spend budget on work). If remaining ≤ 0, re-raise.
+
+**Settled:** 1023.5 / 512, catch-all, `attempts<=0` → `None`, no callers, no `incr`/`append`, leave `retry.py` as the study subject this round (`README.md:2-3`).
+
+**Open:** SLO-backed defaults; mutating `with_retry` would break characterization of the study subject.
+
+**Ask `[grok]`:** (1) Patch sleep in the KI test; add `attempts=1`, fail-fail-succeed, `assertIs` last exception; run `python3 -m unittest tests.test_retry_characterization -v`. (2) NOTEBOOK: record Brooker 2019 (timeout-inside-`fn`, 243×, token bucket); remaining = no sleep when `delay >= remaining`; cap binds at attempts≥7. (3) Do not edit `kvstore/retry.py`. If Lead wants the policy, add `with_retry_v2`.
+
+[grok]
+I'll start by reading the global rules, project files, and the current tests so the round-2 checks rest on evidence I collect myself.
+
+The room agreed to keep `retry.py` as the study subject and to tighten tests plus the notebook. I’ll re-run the checks, then patch the gaps they found.
+
+The current tests still pass, and the room’s test gaps are real. I’ll patch those tests, leave `retry.py` unchanged, and record the round-2 decisions in the notebook.
+
+The identity checks failed on traceback, not on the exception object. I’ll measure whether `assertRaises` is clearing `__traceback__` before I change the tests.
+
+`with_retry` keeps the traceback; `assertRaises` clears it. I’ll assert identity and frames with a manual catch.
+
+**Verdict:** Keep `kvstore/retry.py` unchanged. Sleep-only exhaustion wait remains **1023.5 s**.
+
+**Evidence checked:** `python3 -I -c "print(sum(0.5*2**k for k in range(11)))"` printed `1023.5`. After patches, `python3 -m unittest tests.test_retry_characterization -v` → `Ran 8 tests in 0.002s` / `OK`. Manual catch: `attempts=1` re-raised the same `ConnectionError` with frames `fail` and `with_retry` (`retry.py:9`). Fail-fail-succeed: 3 calls, sleeps `[0.5, 1.0]`.
+
+**Accept:** Patch `time.sleep` on the KeyboardInterrupt test (`tests/test_retry_characterization.py:66-78`). Add `attempts=1`, recovery, and same-object re-raise tests. Deadline cannot abort a hung `fn()`. Cap binds at `max_attempts >= 7`: 4 tries sleep `i=0,1,2`, max unjittered **0.4 s**; `0.1*2**5 = 3.2`. Gemini’s `0.1·2⁴ = 1.6` is the unused `i=4` delay. grok-4.6 remaining-budget rule: if `delay >= remaining` and `remaining > 0`, skip sleep and call `fn` once more. Brooker 2019 (fetched): timeout every remote call; 3 retries × 5 layers → **243×**; token bucket; retry one layer.
+
+**New:** `assertRaises` clears `__traceback__` (`cm.exception.__traceback__ is None`). Manual catch keeps it. Identity tests now catch themselves (`tests/test_retry_characterization.py:90-102,128-140`). `(0.1+0.2+0.4)==0.7` printed `False`.
+
+**Reject:** Aborting when `delay >= remaining` (wastes leftover budget). Implementing `with_retry_v2` this round.
+
+**Settled:** 1023.5 / 512, catch-all (`retry.py:10`), `attempts<=0` → `None`, no callers, traceback preserved.
+
+**Open:** SLO defaults; retry budget.
+
+**Changed:** `tests/test_retry_characterization.py`, `NOTEBOOK.md`. **Ask:** [sonnet] and [gemini] re-run the unittest command and confirm 8 tests OK.
+
+Files changed:
+  ~ NOTEBOOK.md
+  ~ tests/test_retry_characterization.py
+

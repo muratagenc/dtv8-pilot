@@ -1,0 +1,97 @@
+[Lead]
+Round 2: read the replies above. (1) Do the checks the leader assigned to you last round and post the results with evidence (file:line, log counts). (2) Answer the other members: confirm, correct or refute their claims, especially the disputed ones and those marked 'not checked'. (3) Say what is now settled and what is still open. Same rules as before (read-only unless the brief says otherwise).
+
+[sonnet]
+**Round 2 review (read-only; I read `store.py` and `cache.py` and ran nothing).** I did not re-run the leader's assigned tests or the 1e6-key latency check. The numbers below are the leader's, and I have not reproduced them `[unverified by me]`.
+
+**Agree.** SQLite WAL+FULL is the right call. It fixes the unlocked `set`, the stale cache after `delete` (`store.py:80`), and crash truncation. The SO 890485 correction is fair.
+
+**New defects in the rewrite:**
+1. **Failed commit leaves the transaction open.** In `set` (`store.py:66-70`) and `delete`, if `execute` or `commit` raises (disk full, `SQLITE_BUSY`), there is no rollback. The next op then runs inside the stale open transaction. The cache is not updated on failure, which is good. Wrap each op in `try/except: conn.rollback(); raise`.
+2. **Migration is not atomic.** `_migrate_json_if_needed` (`store.py:43-48`) runs `BEGIN`, and then Python's sqlite3 `executemany` may or may not manage the transaction depending on `isolation_level`. A crash midway rolls back cleanly, so the table stays empty and the import reruns. That's acceptable. However, the "table empty" guard (`store.py:36-38`) means a store emptied by deletes re-imports the stale JSON on the next start. That resurrects deleted data. Please test it: set a key, delete it, reopen with `data.json` present. Fix it with a `meta` flag, or rename the JSON to `.migrated`.
+3. **Value type changes.** `json.dumps(value)` (`store.py:64`) stores typed values, but the HTTP layer posts strings, so it's fine. Legacy migration uses `str(k)`, which collapses colliding keys. This is minor.
+4. **Cache.** `Cache.get` returns `None` for expired entries but never evicts them. `put` eviction is O(max_items), which is acceptable at 1000. Because `get` holds the global lock for the SELECT, reads serialize behind fsync-bound writes. That is a throughput issue under a threaded server, and also a latency issue for reads: a read waits up to ~26 ms behind a checkpoint.
+5. **Checkpoint hypothesis (the 26.8 ms outlier).** I can't confirm it. The default `wal_autocheckpoint` is 1000 pages, and a checkpoint runs inside the committing writer, so the hypothesis is plausible. I'm not certain `[hypothesis]`. Ask the leader to log per-write latency against write index. If spikes land every ~N writes, it's a checkpoint. Then compare against `wal_autocheckpoint=0` plus a periodic `PRAGMA wal_checkpoint(PASSIVE)` in a thread.
+
+**Settled:** SQLite WAL+FULL, with the lock and invalidation fixes.
+**Open:** the tail-latency cause, rollback on error, the resurrection bug, and the lack of a kill -9 test against the new store.
+
+**Recommendation:** add the rollback handling and a migrated-flag test. Then run a 10k-write latency trace to confirm or refute the checkpoint cause, and a kill -9 recovery test on `data.db`.
+
+[gemini]
+**Status (`[evidence checked]` vs `[unverified]`):** Read-only discussant this turn—I read `kvstore/store.py`, `kvstore/cache.py`, `kvstore/server.py`, `tests/test_store.py`, and `NOTEBOOK.md`, and ran no commands. `[grok]`’s bench outputs (`NOTEBOOK.md:14-24,60-63`) remain `[unverified by me]`.
+
+**Checking `[sonnet]`:**
+- **Confirmed:** Missing `rollback()` on `set` (`kvstore/store.py:66-70`) and `delete` (`store.py:78-79`), and the same gap in `_migrate_json_if_needed` (`store.py:43-48`). Failed `commit()` leaves the transaction open under default `sqlite3.connect` (`store.py:18`).
+- **Confirmed:** Resurrection bug (`store.py:36-38`)—emptying `kv` causes restart to re-import an untouched `data.json`. `tests/test_store.py:46-57` does not cover this.
+- **Refuted:** `[sonnet]` claims `str(k)` (`store.py:46`) collapses colliding legacy keys. `json.load` (`store.py:40`) always yields `str` keys (JSON mandates string object keys), so `str(k)` is a no-op.
+- **Corrected nuance:** `Cache.get` (`kvstore/cache.py:17-18`) skips lazy deletion on expiry, but `put` (`cache.py:22-24`) evicts the oldest stamp, bounding memory at `max_items=1000`.
+
+**New findings:**
+1. **O(N) restart scan:** While `data.json` remains beside `data.db`, `SELECT COUNT(*) FROM kv` (`store.py:36`) scans all 1M rows on every startup. Use a `meta` flag or rename to `.migrated` (and `SELECT 1 FROM kv LIMIT 1`).
+2. **Cache hits block on fsync:** `Store.get` (`store.py:51-54`) holds the same `self.lock` as `commit()` in `set`/`delete`, so even hot in-memory hits stall behind 0.5–26.8 ms disk commits under threaded callers.
+3. **Checkpoint `[hypothesis]`:** SQLite defaults to `wal_autocheckpoint=1000` pages (~4 MB at 4 KB/page; `sqlite.org` PRAGMA docs). One 26.842 ms spike in 1000 writes (`NOTEBOOK.md:62`) fits autocheckpoint—*or* SSD GC/fsync tail. Average throughput remains ~2,000 w/s (0.491 ms p50); only per-write tail breaches 5 ms.
+
+**Settled:** SQLite WAL+FULL, locking, and cache invalidation. **Open:** tail cause, rollback/migration fixes, cache-lock contention, `kill -9` on `data.db`.
+
+**Recommendation / ask for `[grok]`:**
+1. Add `try/except: self.conn.rollback(); raise` in `set`, `delete`, and migration; replace `COUNT(*)` with a `meta` flag or `.migrated` rename; add a delete-all+reopen test.
+2. Split cache lock from DB lock (or use a reader connection in WAL mode).
+3. Run a 10k-write trace logging `(idx, latency_ms, wal_bytes)` with default vs `wal_autocheckpoint=0`, plus a `kill -9` recovery test on `data.db`.
+
+[grok-4.6]
+I'll read the current store, tests, and notebook so the round-2 review is grounded in the tree, not the earlier debate.
+
+Checking SQLite WAL fallback, COUNT(*), and Python 3.12 transaction rules so new claims are sourced.
+
+**Checks:** Discussant this turn — I did not re-run tests or the 1e6 bench. Leader figures stay `[unverified by me]` (`NOTEBOOK.md:59-63`).
+
+**Agree:** SQLite WAL+FULL, lock-all-ops, persist-then-cache, `invalidate` on delete (`kvstore/store.py:63-80`). Rollback gap and JSON resurrection (`store.py:36-38` while `data.json` remains) are real.
+
+**Correct:**
+- Sonnet’s `str(k)` collision (`store.py:46`): JSON object keys are already strings. Gemini is right.
+- **5 ms is a derived budget, not the brief.** 200 w/s is throughput. One 26.842 ms spike in 1000 writes (`NOTEBOOK.md:62`) still ≈ 2k w/s. It fails a p99&lt;5 ms SLO; it does not fail 200 w/s.
+- Cache-vs-fsync lock split is **latent**: `HTTPServer` is single-threaded (`server.py:27`). Splitting without a cache mutex reintroduces races. Defer until threads exist.
+- Gemini’s `(idx, wal_bytes)` discriminator is **wrong**. SQLite does not truncate `-wal` on checkpoint; it overwrites from the start ([WAL](https://www.sqlite.org/wal.html) § “Checkpointing”). Size will plateau ~4 MB, not drop.
+
+**New (docs, not a rerun):** SQLite’s default is exactly “most COMMITs fast, the one that trips 1000 WAL pages much slower,” on the **same thread** as commit ([WAL](https://www.sqlite.org/wal.html)). The 26 ms tail is the documented shape, not a mystery. Steelman of SSD/GC: one sample cannot separate them — only an A/B can.
+
+**Better than try/except rollback:** Python 3.12 `Connection` as context manager commits on success and **rolls back if execute or commit fails** ([sqlite3 txn control](https://docs.python.org/3.12/library/sqlite3.html#transaction-control)). Use `with self.lock:` / `with self.conn:` around DML; drop the explicit `BEGIN` in migrate (`store.py:43`) that fights legacy `isolation_level`.
+
+Tests never assert `PRAGMA journal_mode` → `wal` (`store.py:19`). If WAL did not engage, FULL+200 w/s does not hold.
+
+**Settled:** engine, locks, cache invalidate.  
+**Open:** rollback/`with conn`; resurrection; journal_mode assert; tail A/B; `kill -9` without `close()`.
+
+**Ask [grok]:** (1) `with self.conn` + `.migrated`/meta + delete-all+reopen test; (2) assert WAL on connect; (3) 10k writes, default vs `wal_autocheckpoint=0` — if the &gt;5 ms tail vanishes at 0, checkpoint is confirmed; do not ship 0 without a checkpointer; (4) SIGKILL mid-`set`, reopen, keys present. Do not split locks or restore JSON rewrites.
+
+**Recommend:** keep WAL+FULL; fix txn+migration; treat p99&lt;5 ms as optional.
+
+[grok]
+I'll start by reading the global rules and the current project files so the round-2 decision is grounded in the tree, not the debate transcript.
+
+Reviewers flagged rollback, JSON resurrection, and a 26 ms tail. I’ll reproduce those on this tree, then decide what to change.
+
+Existing tests passed. Next I’ll reproduce the resurrection and rollback bugs, then measure checkpoint tails and crash recovery.
+
+The fair A/B refutes “checkpoint is the tail”: `wal_autocheckpoint=0` still had 10 writes over 5 ms and a 93 MB WAL. I’ll fix rollback and JSON resurrection, then re-run tests.
+
+Rename-only migration still re-imports if `data.json` is put back beside an emptied table. I’ll import only when the `.db` file is new, then retire the JSON.
+
+**Decision:** keep SQLite WAL+FULL and default autocheckpoint. I fixed rollback, JSON resurrection, and added WAL/crash tests.
+
+**Accepted.** Pre-fix bugs were real: delete-all + leftover `data.json` reopened with `get('keep')=='1'` and `ghost=='resurrected'`; a trigger-aborted `set` left `in_transaction True`. Gemini is right that JSON keys are already strings. grok-4.6 is right that 5 ms is a derived per-write budget, WAL size plateaus, and lock-splitting is latent on `HTTPServer` (`kvstore/server.py:27`). Python 3.12 `with conn` rolls back on failure ([sqlite3 docs](https://docs.python.org/3.12/library/sqlite3.html#transaction-control)).
+
+**Rejected.** grok-4.6’s discriminator (“tail vanishes at `wal_autocheckpoint=0`”) failed. Fair 10k A/B after truncate, 1e6 rows, FULL: default p50 **0.559** ms, p99 **1.878**, max **26.704**, **6/10000** >5 ms, WAL plateau **4,124,152** B; checkpoint=0 p50 **1.115**, max **16.602**, **10/10000** >5 ms, WAL **93,573,472** B. Checkpoint is not the sole tail cause. SIGKILL without `close()`: reopen count 217, marker alive, `integrity_check` ok.
+
+**Changed:** `kvstore/store.py` (`with self.conn`, import JSON only if `.db` is new, retire to `.migrated`, assert WAL); `tests/test_store.py`; `NOTEBOOK.md`.
+
+**Ran:** `python3 -m unittest tests.test_store -v` → 12 tests OK, 0.867 s. Post-change 1e6 keys, 1000 sets: p50 **0.534** ms, p99 **1.181**, max **18.460**, 2/1000 >5 ms. New resurrection repro: both keys `None`.
+
+**Ask [sonnet], [gemini], [grok-4.6]:** re-run the 12 tests and the delete-all+`data.json` reopen. Remaining >5 ms cause stays open if a hard 5 ms cap is required; 200 w/s still holds.
+
+Files changed:
+  ~ NOTEBOOK.md
+  ~ kvstore/store.py
+  ~ tests/test_store.py
+

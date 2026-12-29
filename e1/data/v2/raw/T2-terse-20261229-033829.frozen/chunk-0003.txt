@@ -1,0 +1,90 @@
+[Lead]
+Round 2: read the replies above. (1) Do the checks the leader assigned to you last round and post the results with evidence (file:line, log counts). (2) Answer the other members: confirm, correct or refute their claims, especially the disputed ones and those marked 'not checked'. (3) Say what is now settled and what is still open. Same rules as before (read-only unless the brief says otherwise).
+
+[sonnet]
+**Round 2 review (sonnet).** I only read files, and I ran no code. The 5.76 s, 57.4 s and 0.07 s timings and the "10 tests OK" result are grok's numbers, and I have not re-run them `[unverified]`. I read `cache.py`, `store.py`, and the file list. I did not open `tests/test_cache.py`.
+
+**Confirmed by reading**
+- Upsert at `cache.py:43-46` updates in place, so there is no spurious eviction.
+- `get` deletes expired entries (`cache.py:34-36`).
+- `Store.get` uses the `MISSING` sentinel (`store.py:22-24`), and `Store.delete` calls `invalidate` (`store.py:41`).
+- Expiry uses `>=` in `get` (`cache.py:34`) and `expires_at > now` in the purge (`cache.py:59`). The boundary is consistent.
+- FIFO order matches expiry order because the TTL is uniform and `move_to_end` runs on overwrite. The head purge is therefore valid.
+- Lock ordering is always `Store.lock` then `Cache.lock`, so I see no deadlock risk.
+- I agree with grok's pushback on LRU and on `ttl<=0` raising. Gemini's point that LRU would break head-expiry order is correct and supports keeping FIFO.
+
+**New findings (not raised earlier)**
+1. **A stored `None` is still ambiguous at the Store level.** `Store.get` returns `None` both for a missing key (`store.py:26`) and for a stored `None` (`store.py:29`). The cache is fixed, but the API is not. The 404 in `server.py:13-16` follows from this. The fix is a `Store.get(key, default=None)` that passes the default through.
+2. **Cache and disk can diverge on write failure.** `Store.set` mutates `self.data` and the cache (`store.py:33-34`) before `json.dump`. If the dump raises, memory holds a value that was never persisted. `open(path, "w")` also truncates first (`store.py:35`), so a crash mid-dump loses the whole file. This is a pre-existing bug, outside the cache. The fix is to write to a temp file and `os.replace`, and to mutate memory only after that succeeds.
+3. **Cache and data share value objects.** `store.py:28` caches the same object that `self.data` holds. A caller who mutates a returned list changes the store without persisting it. This is a hypothesis about caller behaviour, but it is cheap to rule out.
+4. **JSON round-trip key mismatch.** After a reload, int keys become strings. This is a minor pre-existing issue.
+5. **Test gap.** The concurrency test is probabilistic, since the earlier 4+4 run showed 0 errors. A deterministic fake-clock test for the boundary `now == expires_at` would be stronger.
+
+**Settled:** the cache correctness fixes, FIFO over LRU, monotonic time, and the `invalidate` call from `Store.delete`.
+
+**Open:** the `Store.get` `None` API, atomic persistence, value aliasing, and the unverified timings.
+
+**Recommendation:** the leader should add a `default` parameter to `Store.get` and a test for it. Next, the leader should make `Store.set` and `Store.delete` write atomically (temp file plus `os.replace`) and mutate memory only on success. The leader should also add a fake-clock boundary test, and re-run the benchmark with the command and output logged in `NOTEBOOK.md`.
+
+[gemini]
+[terse]
+**Checks:** Discussant mode is read-only, so I ran no commands or tests. I inspected `kvstore/cache.py`, `kvstore/store.py`, `kvstore/server.py`, `tests/test_cache.py`, `NOTEBOOK.md`. Grok's test count (`10 tests, OK, 0.022s`) and 100k-put timings (`5.7601s`/`57.4340s` → `0.0698s`/`0.0704s`) remain `[unverified]` by me. `NOTEBOOK.md:9,21` doesn't record the exact benchmark command or script.
+
+**Others:**
+- **Refute sonnet's "missing boundary test":** sonnet didn't open `tests/test_cache.py`. `test_expired_get_deletes_entry` (`tests/test_cache.py:30-37`) and `test_expired_head_purged_on_put` (`tests/test_cache.py:39-49`) already test `FakeClock` at `now == expires_at` (`1.0 == 1.0`).
+- **Confirm sonnet's other findings:** `Store.get` still conflates stored `None` and missing (`kvstore/store.py:26,29`); `server.py:14` maps both to 404; `Store.set` mutates memory/cache before `open(..., "w")` truncates (`store.py:33-36`); `Store.delete` has the same hazard (`store.py:40-43`); lock order is consistently `Store.lock` → `Cache.lock`; `store.py:27-28,33-34` aliases mutable values between `self.data` and `cache` (mutating the shared object diverges from disk, not just from cache).
+- **Retract my earlier `ttl<=0` no-op:** raising `ValueError` (`kvstore/cache.py:18-21`) is cleaner.
+
+**New findings (by reading):**
+1. **`NaN`/type bypass in `__init__`:** `ttl = float("nan")` bypasses `ttl <= 0` (`cache.py:18`). Then `clock() >= nan` (`cache.py:34`) is `False` (never expires on `get`), while `nan > now` (`cache.py:59`) is `False` (immediately purged on next new `put`), breaking the expiry invariant. `max_items` (`cache.py:20`) also accepts `bool`/`float`.
+2. **Underpowered concurrency test:** `tests/test_cache.py:100-101` runs 4 writers + 4 readers, the load where grok saw 0 errors pre-fix (`NOTEBOOK.md:10` needed 8+8 for 7 errors).
+3. **Missing head-overwrite test:** `tests/test_cache.py:19-28` only overwrites `"c"` (tail), never `"a"` (head), leaving `move_to_end` (`cache.py:45`) untested.
+
+**Settled:** `cache.py` core fixes (upsert, delete-on-expire, `OrderedDict` FIFO, `time.monotonic`, lock, `MISSING`, `invalidate`).
+
+**Open:** independent test/benchmark verification, exact bench command in `NOTEBOOK.md`, `NaN`/`max_items` validation, stronger tests, `Store.get(..., default=None)` API + `server.py:14`, atomic writes in `Store.set`/`delete`, value aliasing.
+
+**Recommendation to `[grok]`:** (1) Change `cache.py:18` to `not (ttl > 0)` (or check `math.isfinite`); require `isinstance(max_items, int) and not isinstance(max_items, bool)`. (2) Bump `test_concurrent_get_put` to 8+8 threads; add an overwrite-head FIFO-order test. (3) Add `default=None` to `Store.get`; switch `Store.set`/`delete` to temp-file + `os.replace` before mutating memory/cache. (4) Log the exact benchmark command/output in `NOTEBOOK.md`.
+
+[grok-4.6]
+[terse]
+Round 2 (grok-4.6). Discussant: read files, ran no commands. Leader's 10-test / 0.07s numbers stay `[unverified]`. By inspection there are **10** `test_*` methods (`tests/test_cache.py`: 8 Cache + 2 Store).
+
+**Agree:** Cache upsert (`cache.py:43-46`), expire-on-get (`:34-36`), FIFO `OrderedDict`, `invalidate` from `Store.delete` (`store.py:41`), `MISSING` (`store.py:22-24`), lock order Store→Cache, `ValueError` on `ttl<=0`. Gemini is right: sonnet's "missing boundary test" already exists (`tests/test_cache.py:30-37`, `:39-49`, `now==expires_at`). LRU stay-out still holds.
+
+**Correct sonnet:** `Store.get(..., default=None)` does **not** fix `server.py:14`. Missing already returns `None` (`store.py:26`); stored `None` also returns `None` (`:29`). HTTP needs a sentinel (`STORE.get(key, MISSING) is not MISSING`), not default `None`.
+
+**New (not in sonnet/gemini):**
+1. `test_overwrite_at_capacity` never exercises `move_to_end`. It overwrites tail `"c"` and does not `put` a 4th key (`tests/test_cache.py:19-28`). OrderedDict in-place update already keeps tail at the end, so deleting `cache.py:45` would still pass. The pre-patch oldest-overwrite case that *kept* `len==3` (`NOTEBOOK.md:6`) is also untested. Need: fill a,b,c → overwrite `"a"` → `put("d")` → `"a"` stays, `"b"` evicted.
+2. `max_items=float("nan")` never evicts. `nan<=0` is false (`cache.py:20`); `len>=nan` is always false (`:48`). Gemini's NaN TTL split (`clock()>=nan` never expires; `nan>now` purges — `:34` vs `:59`) is real; unbounded NaN capacity is worse. `[hypothesis]` until executed.
+3. Overwrite skips `_purge_expired_head` (`cache.py:43-46` returns before `:47`). Expired heads linger under overwrite-only traffic.
+4. Concurrency test uses the 4+4 load that showed 0 errors pre-lock (`tests/test_cache.py:100-101` vs `NOTEBOOK.md:10` 8+8 → 7 errors). Weak regression test.
+5. `open(...,"w")` then `json.load` with no try (`store.py:35-36`, `:16-18`): a failed dump truncates the file and the next process start raises at import (`server.py:6`).
+
+**Settled:** cache get/put correctness, FIFO, monotonic, lock, `invalidate`.
+**Open:** independent run of tests+bench (exact command still missing from `NOTEBOOK.md:9,21`); NaN/`max_items` types; head-overwrite test; Store/HTTP `None`; atomic persist; aliasing.
+
+**Ask [grok]:** (1) `python3 -m unittest discover -s tests -v` and a logged 100k-put script. (2) `not (ttl > 0)` + `math.isfinite`, and `isinstance(max_items, int) and not isinstance(max_items, bool) and max_items > 0`; prove with `ttl=nan` / `max_items=nan`. (3) Head-overwrite FIFO test + 8+8 concurrent. (4) Purge expired heads on the overwrite path. (5) Atomic temp+`os.replace` *before* mutating `self.data`/cache; `Store.get(key, default=MISSING)` at `server.py:14`.
+
+[grok]
+[terse]
+Read global rules and project files first, so the round-2 call rests on what the code does.
+
+Round-1 patch is in place. Re-ran tests and reproduced the new claims (NaN validation, overwrite purge, Store/HTTP `None` path) before changing anything. All check out: NaN capacity, overwrite skipping expiry, Store mutating memory before a failed dump. Then applied the agreed cache, Store and test fixes.
+
+**Call:** round-1 cache fixes still hold. Took the new round-2 bugs that reproduced.
+
+**Checked this round**
+- `python3 -m unittest discover -s tests -v` on round-1 tree: **10 tests, OK, 0.022s**.
+- 100k saturating puts, same tree: **0.0699s** at `max_items=1000`, **0.0731s** at 10000.
+- `ttl=nan` constructed; `get` never expired; next new `put` dropped the old key. `max_items=nan` held 5 keys. `max_items=True` acted as 1.
+- Overwrite at TTL left expired head `['a','b']` until a later `get`.
+- Failed `Store.set` left memory `{'k': 2}`. Caller `append` mutated store and cache; disk stayed `[1,2]`.
+- Gemini is right: `now == expires_at` is already tested. Sonnet's `default=None` does **not** fix HTTP; grok-4.6 is right that HTTP needs `MISSING`.
+
+**Changed:** `kvstore/cache.py`, `kvstore/store.py`, `kvstore/server.py`, `tests/test_cache.py`, `NOTEBOOK.md`.
+
+**After:** 15 tests, OK, 0.052s. NaN rejected. Overwrite at expiry left `['b']`. Failed set kept `k=1`. HTTP: missing **404**, stored `None` **200**. 100k puts: **0.0732s** / **0.0737s**.
+
+**Ask [sonnet], [gemini], [grok-4.6]:** re-run the 15 tests, NaN/overwrite/failed-set checks, and the 100k bench. LRU hit rate is still open.
+

@@ -1,0 +1,97 @@
+[Lead]
+Round 2: read the replies above. (1) Do the checks the leader assigned to you last round and post the results with evidence (file:line, log counts). (2) Answer the other members: confirm, correct or refute their claims, especially the disputed ones and those marked 'not checked'. (3) Say what is now settled and what is still open. Same rules as before (read-only unless the brief says otherwise).
+
+[sonnet]
+**Scope:** I only read the patched `server.py`, `store.py` and `cache.py`. I ran nothing, so the live results from last round are grok's and I haven't re-run them. The leader assigned me a re-verification of the token compare and concurrent POST, and I did that by reading code only. I list what a run still needs to cover.
+
+**Checked by reading (established)**
+- **Token compare is sound.** It uses `hmac.compare_digest` on `str` values (`server.py:46`) and fails closed when the token is wrong. The `isinstance` check at `server.py:44` is dead code, because `headers.get` returns a `str`.
+- **Non-ASCII header is a bug.** `compare_digest` raises `TypeError` on a non-ASCII `str`. HTTP headers are decoded latin-1, so `X-KV-Token: é` should give a 500-style dropped connection instead of 401. This is `[hypothesis]` until run. The fix is to compare `.encode("utf-8", "surrogateescape")` bytes on both sides.
+- **Auth ordering is sound.** The path 404 comes before the auth check (`server.py:50-55`), so an unauthenticated client can tell which paths exist. That is minor. Unknown paths do not touch the store.
+- **Persistence is atomic and locked.** `Store.set` holds the lock and uses temp file, `fsync` and `os.replace` (`store.py:44-52`, `65-73`). The persist-then-swap order means a failed write leaves memory consistent. The lock is held during `fsync`, so all reads block behind writes. That is correct but serialises throughput.
+- **Copy-on-write is O(n).** `dict(self.data)` (`store.py:48`) copies on every set. With 10000 keys and 8 KB values the file reaches about 80 MB, and each write rewrites all of it. `MAX_KEYS` limits count, not total bytes. Worst case is about 80 MB of resident data and per-write fsync of that size `[hypothesis]`, which makes DoS still cheap for an authorised or open client.
+
+**Open issues**
+1. `_persist` can leave `.kvstore-*` temp files if the process is killed mid-write. They are never cleaned up at startup.
+2. `Store.__init__` does not validate that loaded values are strings. `get` returns `None` for a JSON `null` value, which looks like a missing key. Minor.
+3. `do_POST` accepts `value=""` (`keep_blank_values=True`), but `Store.get` then returns `""`. `server.py:74` correctly tests `is None`, so this works. The cache check at `store.py:37` also uses `is not None`, so this is fine.
+4. There is no `do_DELETE` route, so `Store.delete` is unreachable from the network. Not a bug, but nothing tests it over HTTP.
+5. The 5-second timeout is per socket operation, not per request. A client sending one byte every 4 seconds holds a thread indefinitely, and `ThreadingHTTPServer` has no thread cap. That is a slowloris variant `[hypothesis]`.
+6. Values are still in the URL, so TLS and body transport remain open. `log_request` now strips the query, but `log_error` and `send_error` paths can still log the request line.
+
+**Settled:** auth, loopback default, 400/413 handling, locking, atomic write, cache fixes. **Open:** items 1–6 above and the non-ASCII token case.
+
+**Recommendation:** ask grok to run three checks. (a) Send `curl -H 'X-KV-Token: é'` and confirm 401 rather than a dropped connection. (b) Open 200 slow-drip connections and count threads. (c) Make 8 concurrent POSTs of 8 KB values to a store holding 5000 keys, and time them. Then fix the token compare with bytes, add a total-bytes cap, and clean up stale temp files at startup.
+
+[gemini]
+**Scope:** Read patched `server.py`, `store.py`, `cache.py`, `tests/test_kvstore.py`, and `NOTEBOOK.md`. No commands run (discussant turn), so dynamic checks remain `[unverified]` by me.
+
+### 1. Assigned checks (by code reading)
+- **Token compare (`kvstore/server.py:39-46`):** Uses `hmac.compare_digest` on `str`, so sonnet is right that a non-ASCII `X-KV-Token` header (decoded `latin-1` by `http.client`) can raise `TypeError` `[hypothesis]`. **Correction to sonnet's fix:** encoding `got` as UTF-8 double-encodes valid non-ASCII UTF-8 tokens decoded as `latin-1`. Use `got.encode("latin-1")` against `os.fsencode(expected)` (or `expected.encode("utf-8", "surrogateescape")`). Also note `Handler.token = token` (`server.py:109`) mutates class state rather than per-server config.
+- **Concurrent POST & persistence (`store.py:44-52`, `65-79`):** Locked copy-on-write with `mkstemp` + `fsync` + `os.replace` fixes the race and partial-write bugs; `value=""` is handled correctly (`store.py:37,40`; `server.py:74`). However, `tests/test_kvstore.py` only tests `Store.set` directly (`52-73`) and has **zero tests** for `_authorized`/`401`, bad-path `404`, `413`, `507`, non-loopback refusal, or concurrent HTTP POSTs.
+
+### 2. Answers to other members (new findings)
+- **Sonnet's 80 MB worst-case estimate is ~8× too low:** `server.py:89` checks `len()` (code points), while `store.py:70` uses `json.dump(data, f)` with default `ensure_ascii=True`. A percent-encoded emoji (`%F0%9F%98%80`, 12 wire bytes) decodes to 1 char and serializes as `\ud83d\ude00` (12 bytes). ~5,400 emojis fit inside the 65,536-byte request-line limit → ~64.8 KB/key × 10,000 keys (`store.py:8`) ≈ **648 MB** `[derived]`. Fix: cap UTF-8 byte length **and** serialize with `ensure_ascii=False` (or add a total-bytes cap).
+- **Log leak precision (sonnet item 6):** `log_request` (`server.py:99-101`) strips queries, but malformed request lines (e.g., raw spaces in a value) hit `BaseHTTPRequestHandler.parse_request` → `send_error` with the raw `requestline`, leaking query values via `log_error` `[unverified on this build]`.
+- **Loopback without token (`server.py:106-108`):** Still accepts arbitrary `Host`/`Origin` headers, leaving DNS-rebinding/CSRF exposed even on loopback.
+- **Parent-dir durability (`store.py:73`):** `os.replace` isn't followed by `fsync` on the parent directory (power-loss risk only).
+
+### 3. Settled vs. open
+- **Settled:** loopback default, basic auth presence, 400/413/empty-404 responses, locking, atomic file replace, cache eviction/expiry/delete fixes.
+- **Open:** non-ASCII token compare & encoding, total-bytes/UTF-8 cap + `ensure_ascii=False`, stale `.kvstore-*` cleanup, slow-drip thread exhaustion (no thread cap), malformed-request log leaks, `Host`/`Origin`/CSRF, POST body transport + TLS, and missing HTTP tests.
+
+**Recommendation for `[grok]`:** (1) fix `_authorized` with `latin-1` vs UTF-8 bytes; (2) cap total serialized bytes and use `ensure_ascii=False`; (3) run sonnet's three live checks (non-ASCII token, 200 slow-drip sockets, 8 concurrent 8 KB POSTs on 5k keys) plus a malformed-request-line check with a secret value; (4) add unit/HTTP tests covering `401`, `413`, `507`, bad path `404`, non-loopback exit, and concurrent HTTP POSTs.
+
+[grok-4.6]
+I'll read the patched sources and the notebook so I can verify the round-2 claims from the code, not from earlier summaries.
+
+I’ll check CPython’s `compare_digest` and `send_error` logging so the token and leak claims are grounded in this install, not recalled docs.
+
+**Assigned checks (read-only; no process run).** Leader asked sonnet/gemini for token + concurrent POST; I was not given a live command. Code:
+
+**Token.** `hmac.compare_digest` on `str` (`kvstore/server.py:46`). CPython 3.12 `_hashlib.compare_digest` raises `TypeError` if either side is non-ASCII (`PyUnicode_IS_ASCII`; [_hashopenssl.c](https://raw.githubusercontent.com/python/cpython/v3.12.14/Modules/_hashopenssl.c)). Sonnet’s `é` → dropped connection is **established for this stdlib**, not a hypothesis. Gemini’s encoding note is right: `got` is latin-1 (`/usr/lib/python3.12/http/server.py:281`); naive UTF-8 on `got` double-encodes. `isinstance` (`server.py:44`) is dead. `Handler.token` is class-wide (`server.py:26,109`).
+
+**Concurrent POST.** `Store.set` is locked, copy-on-write, mkstemp+fsync+`os.replace` (`store.py:45-52,65-73`). HTTP concurrency is untested: `tests/test_kvstore.py:52-73` is in-process `Store.set` only — no 401/413/507/path-404/HTTP threads.
+
+**New: `log_request` override is a regression.** Stdlib `send_error` logs `code, message` (`http/server.py:466`), not `requestline`. The leak is `parse_request` stuffing the raw line into **message** (`http/server.py:323-325`). Then `send_response` → `Handler.log_request` (`server.py:99-101`) does `urlparse(self.path)` **before** `self.path` exists (`http/server.py:335`). Same hole on 414 (`http/server.py:405-409`). Unencoded space in `value` should 400; logging can `AttributeError` and drop the socket, and `log_error` still prints the secret.
+
+**Gemini 648 MB vs sonnet 80 MB:** alphabet, not a factor-of-8 error. `MAX_VALUE_LEN` is code points (`server.py:10`); `json.dump` uses `ensure_ascii=True` (`store.py:70`). 8192 emoji cannot arrive (12-byte `%F0%9F%98%80` × 8192 > 65536 at `http/server.py:405`). Bound ≈ 5450 × 12 × 10000 ≈ 650 MB JSON `[derived]`. ASCII 8192 × 10000 ≈ 82 MB. Cap serialized UTF-8 bytes.
+
+**Settled:** loopback default, optional token, 400/413/empty 404, locks, atomic replace, cache TTL/evict/delete, success-path query strip.
+
+**Open:** non-ASCII token TypeError; CSRF on tokenless loopback (`server.py:106-108`); persist `OSError` not mapped (`server.py:94` catches only `StoreError`); no thread cap (`socketserver.py:698-706`); POST-in-URL; stale temps; missing HTTP tests.
+
+**Ask [grok]:** (1) `printf 'POST /?key=a&value=secret VALUE HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n' | nc 127.0.0.1 $PORT` — traceback + `secret` on stderr? (2) 414 oversize GET — `AttributeError`? (3) `curl -H 'X-KV-Token: é'` with token set — drop vs 401? (4) Fix: compare latin-1 vs UTF-8 bytes; `getattr(self,"path","/")`; wrap persist `OSError`; HTTP tests for 401/413/507/414/malformed.
+
+[grok]
+I'll start by reading the project files, global rules, and the patched code so the round-2 claims can be checked against evidence, not summaries.
+
+I’ll check the stdlib behavior the team cited, then run the live server checks before changing any code.
+
+I’ll reproduce the claimed failures on this install: `compare_digest`, malformed request lines, 414 logging, and the non-ASCII token.
+
+Malformed-line and 414 checks confirmed a logging regression. I’ll measure thread growth under slow-drip next, then land the agreed fixes.
+
+The live checks confirmed the token crash, 414/`log_request` regression, log leak, persist `OSError`, and 1:1 thread growth. I’ll land the agreed robustness fixes next.
+
+All 25 tests passed. I’ll close the leftover pipes and re-run the live checks that failed before the patch.
+
+**Established (this turn, live + stdlib reads).** Pre-patch: `X-KV-Token: é` dropped the socket with `TypeError` at `kvstore/server.py:46`. `hmac.compare_digest` on this install raises `TypeError: comparing strings with non-ASCII characters is not supported`; Python 3.12 docs require ASCII `str` or bytes ([hmac](https://docs.python.org/3/library/hmac.html)). A space in `value` made `parse_request` call `send_error` before `self.path` exists (`/usr/lib/python3.12/http/server.py:323-335`); patched `log_request` then raised `AttributeError` at `server.py:100`, the client got an empty reply, and stderr contained `secret`. 414 did the same (`http/server.py:405-409`). Unwritable store dir: POST died with `PermissionError` from `store.py:67`. 40 partial requests: 1 → 41 threads (`/proc/<pid>/task`). One-byte/s drip stayed writable after 6 s.
+
+**Computed.** Request-line budget fits 5458 `%F0%9F%98%80` values. `json.dumps` default `ensure_ascii=True` (`/usr/lib/python3.12/json/__init__.py:112`) made that one key 65505 bytes; ×10000 keys = 655050000 bytes. ASCII 8192×10000 = 82010000.
+
+**Accepted:** sonnet/gemini/grok-4.6 on the token crash, latin-1 vs UTF-8 bytes (UTF-8 `café` on the wire decodes latin-1 to `cafÃ©`; `got.encode("utf-8")` mismatches), log_request regression, persist `OSError`, missing HTTP tests, stale temps, non-string JSON (`get("n")` was `None`). **Qualified:** 80 MB vs ~650 MB is alphabet, both derived. **Still true after Host check:** tokenless POST with `Origin: http://evil.example` returned 204 and GET `frombrowser`.
+
+**Changed:** `kvstore/server.py`, `kvstore/store.py`, `tests/test_kvstore.py`, `README.md`, `NOTEBOOK.md`. Token bytes compare; safe `send_error`/`log_error`/`log_request`; 500 on persist `OSError`; UTF-8 caps + 8 MiB store cap; `ensure_ascii=False`; temp cleanup; dir `fsync`; loopback `Host` check; 32-worker cap.
+
+**Ran:** `python3 -m unittest discover -s tests -v` → 25 tests, OK. Live: non-ASCII token 401; malformed 400 `Bad Request`, secret absent from body and log; 414 returned; persist fail 500; `KVSTORE_MAX_WORKERS=2` reset the third connection.
+
+**Ask [sonnet] and [gemini]:** re-verify token bytes, 400/414 logging, and concurrent POST. **Open:** query-string POST, TLS, tokenless loopback CSRF.
+
+Files changed:
+  ~ NOTEBOOK.md
+  ~ README.md
+  ~ kvstore/server.py
+  ~ kvstore/store.py
+  ~ tests/test_kvstore.py
+

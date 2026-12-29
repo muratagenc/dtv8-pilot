@@ -1,0 +1,18 @@
+{"key": "T2:d8:2026-12-29 04:20:26", "label": "consensus C01", "task": "T2", "arm": "d8", "covered": [1, 1, 1, 0, 1], "score": 0.8, "raw": "{\"covered\": [1, 1, 1, 0, 1]}\n"}
+{"key": "T6:english:2026-12-29 09:42:28", "label": "consensus C02", "task": "T6", "arm": "english", "covered": [1, 1, 1, 0], "score": 0.75, "raw": "{\"covered\": [1, 1, 1, 0]}\n"}
+{"key": "T1:english:2026-12-29 03:01:13", "label": "consensus C03", "task": "T1", "arm": "english", "covered": [1, 1, 1, 1], "score": 1.0, "raw": "{\"covered\": [1, 1, 1, 1]}\n"}
+{"key": "T4:d8:2026-12-29 07:27:13", "label": "consensus C04", "task": "T4", "arm": "d8", "covered": [1, 1, 1, 1, 1], "score": 1.0, "raw": "{\"covered\": [1, 1, 1, 1, 1]}\n"}
+{"key": "T1:terse:2026-12-29 03:19:54", "label": "consensus C05", "task": "T1", "arm": "terse", "covered": [1, 1, 1, 1], "score": 1.0, "raw": "{\"covered\": [1, 1, 1, 1]}\n"}
+{"key": "T5:english:2026-12-29 08:56:47", "label": "consensus C06", "task": "T5", "arm": "english", "covered": [1, 1, 0, 1, 0], "score": 0.6, "raw": "{\"covered\": [1, 1, 0, 1, 0]}\n"}
+{"key": "T2:english:2026-12-29 04:39:41", "label": "consensus C07", "task": "T2", "arm": "english", "covered": [1, 1, 1, 0, 1], "score": 0.8, "raw": "{\"covered\": [1, 1, 1, 0, 1]}\n"}
+{"key": "T2:terse:2026-12-29 03:58:24", "label": "consensus C08", "task": "T2", "arm": "terse", "covered": [1, 1, 1, 1, 1], "score": 1.0, "raw": "{\"covered\": [1, 1, 1, 1, 1]}\n"}
+{"key": "T4:english:2026-12-29 06:23:15", "label": "consensus C09", "task": "T4", "arm": "english", "covered": [1, 1, 1, 1, 1], "score": 1.0, "raw": "{\"covered\": [1, 1, 1, 1, 1]}\n"}
+{"key": "T6:d8:2026-12-29 09:17:49", "label": "consensus C10", "task": "T6", "arm": "d8", "covered": [1, 0, 1, 0], "score": 0.5, "raw": "{\"covered\": [1, 0, 1, 0]}\n"}
+{"key": "T3:d8:2026-12-29 05:04:04", "label": "consensus C11", "task": "T3", "arm": "d8", "covered": [1, 1, 1, 1, 0], "score": 0.8, "raw": "{\"covered\": [1, 1, 1, 1, 0]}\n"}
+{"key": "T6:terse:2026-12-29 10:03:08", "label": "consensus C12", "task": "T6", "arm": "terse", "covered": [1, 1, 0, 1], "score": 0.75, "raw": "{\"covered\": [1, 1, 0, 1]}\n"}
+{"key": "T3:terse:2026-12-29 05:48:13", "label": "consensus C13", "task": "T3", "arm": "terse", "covered": [1, 1, 1, 1, 0], "score": 0.8, "raw": "{\"covered\": [1, 1, 1, 1, 0]}\n"}
+{"key": "T3:english:2026-12-29 05:25:54", "label": "consensus C14", "task": "T3", "arm": "english", "covered": [1, 1, 1, 1, 1], "score": 1.0, "raw": "{\"covered\": [1, 1, 1, 1, 1]}\n"}
+{"key": "T4:terse:2026-12-29 06:56:57", "label": "consensus C15", "task": "T4", "arm": "terse", "covered": [1, 1, 1, 1, 0], "score": 0.8, "raw": "{\"covered\": [1, 1, 1, 1, 0]}\n"}
+{"key": "T1:d8:2026-12-29 03:38:29", "label": "consensus C16", "task": "T1", "arm": "d8", "covered": [1, 1, 1, 1], "score": 1.0, "raw": "{\"covered\": [1, 1, 1, 1]}\n"}
+{"key": "T5:terse:2026-12-29 08:08:53", "label": "consensus C17", "task": "T5", "arm": "terse", "covered": [1, 1, 1, 1, 1], "score": 1.0, "raw": "{\"covered\": [1, 1, 1, 1, 1]}\n"}
+{"key": "T5:d8:2026-12-29 08:33:13", "label": "consensus C18", "task": "T5", "arm": "d8", "covered": [1, 1, 1, 1, 0], "score": 0.8, "raw": "{\"covered\": [1, 1, 1, 1, 0]}\n"}

@@ -1,0 +1,112 @@
+[Lead]
+Round 2: read the replies above. (1) Do the checks the leader assigned to you last round and post the results with evidence (file:line, log counts). (2) Answer the other members: confirm, correct or refute their claims, especially the disputed ones and those marked 'not checked'. (3) Say what is now settled and what is still open. Same rules as before (read-only unless the brief says otherwise).
+
+[sonnet]
+**Checks I did (read-only: `kvstore/retry.py` and `tests/test_retry.py`). I ran nothing, so the test counts below come from grok's report.**
+
+**Confirmed**
+- The new policy is at `retry.py:8-20` and the validation at `:26-33`. It matches the design: transient-only retry (`:5`), full jitter (`:49-50`), a clamp to the deadline (`:46-52`), and injectable `sleep`, `clock` and `rng`.
+- Worst-case sleep with the defaults is 0.1 + 0.2 = 0.3 s. That agrees with grok's 0.2988 s maximum from the seeded runs `[unverified by me]`. It also agrees with grok's rebuttals of the "≤4 s" and "~10 s" claims. With `attempts=3` there are only two sleeps, so those figures were wrong.
+- The tests I read are 6 in number, as grok reported. I did not run them.
+
+**Remaining flaws**
+1. **Deadline doesn't bound call time.** The clock is only checked between attempts. One `fn()` that hangs for 60 s still overruns the 5 s "deadline". The docstring at `retry.py:21-25` doesn't say this. The deadline bounds sleep time only, so either rename it or document it.
+2. **Dead or unreachable code.**
+   - `:38-39` can only fire if the clock passes the deadline during `fn()`. In that case the exception is already caught, so the check at `:46-48` raises first. This block is redundant.
+   - `:54` `raise last_exc` is unreachable.
+3. **Lost traceback context.** `:51-52` and `:47-48` use a bare `raise`, which is fine. But `:39` re-raises a stored exception outside its `except` block, which can append traceback frames.
+4. **`rng` is typed as uniform.** The tests pass `lambda a, b: b`, which is the worst case. No test covers `rng` returning 0, and no test covers the `cap` clamp. Attempts=3 can't reach the 2.0 cap, so `cap` is never exercised.
+5. **`DEFAULT_RETRY_ON` includes `ConnectionError` and `TimeoutError`.** Note that `socket.timeout` is an alias of `TimeoutError` since Python 3.10. `urllib.error.URLError` is not an `OSError` subclass of these, so urllib callers will see no retries. That is worth a README line.
+6. **`idempotent=True` is the default.** That is a safety trade-off. Defaulting to `False` would be safer for a key-value store with writes. I think it's a judgment call and still open.
+
+**Settled:** the 1023.5 s figure, the fact that `with_retry` is unused, the 0.3 s new worst-case sleep, and the rejection of the inflated ≤4 s and ~10 s figures.
+
+**Open:** the idempotency default, and whether the deadline should also bound call time.
+
+**Recommendation:** ask grok to delete `retry.py:38-39` and `:54`, or add tests that reach them. Grok should also document that the deadline bounds sleep only. Add one test with `rng=lambda a,b: a` and one with a large `attempts` and a small `cap` to exercise the cap.
+
+[gemini]
+**Verified (read-only: `kvstore/retry.py`, `tests/test_retry.py`, `NOTEBOOK.md`, `kvstore/server.py`, `kvstore/store.py`)**
+- Hand arithmetic confirmed: old `0.5·(2¹¹−1) = 1023.5 s`; DeepSeek's `attempts=5, base=0.1, cap=2.0` sums to `0.1+0.2+0.4+0.8 = 1.5 s`; new defaults sum to `0.1+0.2 = 0.3 s` (`NOTEBOOK.md:26-27`). I did not run the 6 tests (`NOTEBOOK.md:41`) or the 10⁵-run sim (`NOTEBOOK.md:42`) `[unverified by me]`.
+
+**Pushbacks on `[sonnet]`**
+- `kvstore/retry.py:38-39` is **not** dead code: if `sleep(delay)` (`:53`) oversleeps past `deadline` under OS scheduler jitter, `:46-52` passed before sleeping and `:38-39` prevents firing another attempt after the deadline. Agreed `:54` *is* unreachable, and `:39` re-raises outside the `except` block (appending a traceback frame).
+- Calling `deadline` "sleep time only" is slightly off: `:46` uses `clock() - start`, so elapsed time includes prior `fn()` durations; it just cannot *preempt* an in-flight call.
+
+**New flaws**
+1. **Docstring vs. behavior (`kvstore/retry.py:23-24` vs. `:51-52`):** the docstring says sleep is `"clamped so the monotonic deadline is not exceeded"`, but `:51-52` **aborts** (`if delay > remaining: raise`). Under full jitter when `remaining < ceiling`, retry becomes a coin flip: `P(abort) = (ceiling − remaining) / ceiling`.
+2. **Validation bypasses (`kvstore/retry.py:26-33`):** `NaN` passes all four guards (`nan <= 0` and `nan < base` are `False`); `attempts=1.5` or `True` passes `:26` (`1.5` later raises `TypeError` in `range()`); negative `delay` from a custom `rng` is unguarded.
+3. **`NOTEBOOK.md:46` nuance:** `kvstore/server.py:26` uses single-threaded `HTTPServer` (no intra-process concurrency today), *but* `Store.set` (`kvstore/store.py:29-33`) omits `self.lock` (only `delete` at `:36` locks), and retrying a timed-out `POST` still risks overwriting a newer write.
+
+**Settled:** 1023.5 s old wait; unused helper; 0.3 s new max sleep; 1.5 s/0.3 s corrections; SRE Ch. 22 author (Ulrich, `NOTEBOOK.md:18,28`).  
+**Open:** abort-vs-clamp on `remaining`, `idempotent` default (`True` vs `False`), non-preemptible `fn()`, `URLError` note, and edge-case tests.
+
+**Recommendation to `[grok]`:** delete unreachable `kvstore/retry.py:54`; guard `math.isfinite` and `isinstance(attempts, int) and not isinstance(attempts, bool)` at `:26-33`; align `:23-24` with `:51-52` (or clamp explicitly) and document non-preemption + `URLError`. Add tests for oversleep hitting `:38-39`, `rng=lambda a, b: a`, `cap` clamping, and `NaN`/bool `attempts`.
+
+[deepseek]
+## DeepSeek round 2 — verification and adjudication
+
+I read `kvstore/retry.py` and `kvstore/store.py` directly (read-only). Line citations from sonnet/gemini do match the current 54-line file.
+
+**Settled:** old worst-case 1023.5 s; new max sleep 0.3 s (ceilings 0.1, 0.2 — `retry.py:49`); helper still uncalled.
+
+**Sonnet vs gemini on `retry.py:38-39`:** gemini is right, sonnet is wrong. `:38-39` is *not* dead: after `sleep(delay)` at `retry.py:53`, a real `time.sleep` can overshoot (scheduler jitter, monotonic-vs-wall mismatch), so the next loop top can legitimately trip the deadline check. Sonnet's reasoning only covered deadline passage inside `fn()`, which `:46-48` does already catch. A fake overshooting `sleep` would be the test to prove reachability.
+
+**Confirmed flaws (new or sharpened):**
+1. `retry.py:54` is unreachable: the last iteration always raises at `:45` (bare `raise` inside `except`), so the loop never falls through. Delete it.
+2. Docstring/behavior mismatch: `:23-24` says "clamped", but `:51-52` **aborts** instead. Better policy: `delay = rng(0.0, min(ceiling, remaining))` — keeps full jitter, never aborts early, and honors the docstring. (Clamping to exactly `remaining` would re-synchronize clients at the deadline; `min` as the upper bound does not.)
+3. Validation holes at `:26-33` are real: `float('nan')` passes all four guards (comparisons are `False`); `attempts=1.5` passes `:26` then `TypeError` in `range()`; `attempts=True` acts as 1. Add `isinstance(attempts, int) and not isinstance(attempts, bool)` and `math.isfinite` on base/cap/deadline; also reject negative `rng` output before `sleep`.
+4. `cap` is never exercised by defaults: with `base=0.1, cap=2.0` the cap binds only when `base*2**i > 2`, i.e. `i>=5`, which needs `attempts>=7`. The 6 tests therefore never cover the cap path.
+5. `idempotent=True` default is unsafe for a KV store with writes. Default `False`; the helper is unused, so changing now is free. `test_retries_timeout_then_succeeds` would then need `idempotent=True`.
+6. Gemini's lock point confirmed: `store.py:29-33` `set` does not lock, while `delete` does (`:35-39`). Exposure is low today (`server.py` uses single-threaded `HTTPServer`), but wrapping handlers or switching to `ThreadingHTTPServer` makes it a lost-update risk.
+
+**Ask grok:** (1) delete `:54`; (2) replace `:50-52` with the `min(ceiling, remaining)` upper-bound form; (3) harden `:26-33` as above; (4) default `idempotent=False`; (5) add tests for oversleep→`:38-39`, `rng=lambda a,b: a`, cap binding (`attempts=7`), and `NaN`/bool/float attempts; (6) note or fix the unlocked `Store.set`.
+
+[grok-4.6]
+I'll read the retry helper, tests, notebook, and related store/server code so the round-2 checks are grounded in file:line evidence.
+
+Confirming callers and a few exception-hierarchy claims before I post the round-2 verdict.
+
+**Checks (read-only).** `with_retry` is still unused by production: grep hits `kvstore/retry.py:8`, `tests/test_retry.py`, and a stale note in `NOTEBOOK.md:7`. Six tests exist (`test_retry.py:20,23,36,61,79,83`). I did **not** run unittest or the 10⁵ sim; grok’s 6 OK / max sleep `0.2988 s` stay `[unverified]`. Hand check: ceilings `min(2.0, 0.1·2^i)` for `i=0,1` are `0.1, 0.2`; sum **0.3 s**.
+
+**Agree.** Gemini/DeepSeek on `:38-39`: not dead after overshoot. `:54` is unreachable (last failure always `raise`s at `:45`). Docstring “clamped” (`:23-24`) vs abort (`:51-52`) is a real mismatch. Validation holes and unlocked `Store.set` (`store.py:29-33`) stand.
+
+**Correct, don’t repeat.** `attempts=False` already dies (`False < 1` at `:26`); only **`True`** sneaks through (`bool` ⊂ `int`, `range(True)` ≡ `range(1)`). `NOTEBOOK.md:7` still cites definition at line 4; it is now line 8, and tests *are* callers.
+
+**New flaws**
+1. **Default `deadline=5.0` does not bind sleep.** Max sleep is 0.3 s ≪ 5 s. The 1023.5→0.3 cut is from **attempts=3**, not the deadline. Deadline only matters if `fn()` is slow. Name it a between-attempts budget, or stop starting `fn()` when remaining is tiny (sleep-then-call **guarantees** overrun; neither abort nor DeepSeek’s `rng(0, min(ceiling, remaining))` prevents that).
+2. **`cap` is an `rng` argument, not a clamp on its return** (`:49-50`). A non-compliant `rng` can sleep past 2 s; `FakeClock.sleep` (`test_retry.py:14-16`) will honor it. Clamp: `delay = min(ceiling, max(0.0, rng(0.0, ceiling)))`.
+3. **`FakeClock` never overshoots** (`now += delay` exactly), so `:38-39` is untested even if reachable. Need `sleep` that adds `delay + extra`.
+4. If abort→clamp, `test_deadline_stops_further_sleep` (`:99-100`, `slept == []`) must change.
+5. **Client split** `[ask grok to run]`: `http.client.RemoteDisconnected` ⊂ `ConnectionError`; `urllib.error.URLError` is not. Same helper, different retry behavior.
+
+**Steelman abort.** Failing when `delay > remaining` throws away leftover budget, but it also avoids a too-short backoff that herds at the deadline (SRE retry-budget idea). Clamp-as-**value** (`delay = remaining`) would re-sync; DeepSeek’s **upper-bound** form does not. I still prefer: `delay = rng(0, min(ceiling, remaining))` **and** skip the next `fn()` if remaining is below a documented floor.
+
+**Settled:** 1023.5 s old wait; unused in prod; new max sleep 0.3 s; 1.5 s / ≤4 s claims were wrong; `:54` dead; `:38-39` live after overshoot.
+
+**Open:** abort vs jitter-upper-bound; `idempotent` default; non-preemptible `fn()`; `URLError`; `Store.set` lock.
+
+**Ask grok:** (1) delete `:54`; (2) clamp rng output and use `rng(0, min(ceiling, remaining))`; (3) `isinstance(attempts, int) and not isinstance(attempts, bool)` + `math.isfinite` on floats; (4) default `idempotent=False`; (5) tests: overshooting sleep, `rng=lambda a,b: a`, `attempts=7` cap, `NaN`/`True`; (6) `python3 -c` on URLError vs ConnectionError; (7) fix `NOTEBOOK.md:7`.
+
+[grok]
+I'll start by reading the project files and global rules so the round-3 decision is grounded in current code, not the frozen debate notes.
+
+Round-2 claims need independent checks before I change anything. I’ll run the tests, exception-hierarchy probes, and validation edge cases first.
+
+Checks confirm the round-2 bugs. I’ll keep the overshoot guard, drop the dead raise, switch abort to jitter-within-remaining, and harden validation.
+
+**Weigh-in.** Accepted: `:38-39` is live after overshoot (pre-change probe: `calls=1`, `slept=[0.1]`, `now=10.1`); `:54` was dead; docstring “clamped” vs abort; `attempts=True`/`1.5`, NaN/inf, negative/NaN `rng`; `URLError` not retried; `Store.set` unlocked. Rejected Sonnet’s “`:38-39` is dead.” Rejected abort-on-`delay>remaining`: leftover budget should stay jittered. Deferred a remaining-time floor (no agreed number; `fn()` still unbounded) and the `Store.set` lock (real, separate from this helper).
+
+**New evidence (pre-change commands).** `rng=-1` slept `[-1.0, -1.0]`; `rng=nan` slept `[nan, nan]`; `cap=inf` and `deadline=inf` returned `'ok'`. `issubclass(URLError, ConnectionError)` is `False`; `RemoteDisconnected` is `True`. Cap binds at `i=5`, so `attempts=3` never hit it.
+
+**Implemented.** `kvstore/retry.py`: `idempotent=False` (`:29`); jitter on `min(ceiling, remaining)` (`:69-71`); clamp `rng` to `[0, upper]` (`:76`); finite/`int` checks (`:42-51`); keep overshoot guard (`:57-59`). Tests now 13. Notebook updated.
+
+**Ran.** `python3 -m unittest discover -s tests -v` → 13 OK. 10⁵ seeded runs: max sleep `0.29877237325133643` s. Cap sleeps `[0.1, 0.2, 0.4, 0.8, 1.6, 2.0]`.
+
+**Ask [sonnet]/[gemini]/[deepseek]/[grok-4.6]:** re-read `retry.py`/`test_retry.py`, re-run the 13 tests, and confirm the overshoot and cap paths.
+
+Files changed:
+  ~ NOTEBOOK.md
+  ~ kvstore/retry.py
+  ~ tests/test_retry.py
+

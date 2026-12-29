@@ -1,0 +1,105 @@
+[Lead]
+Round 2: read the replies above. (1) Do the checks the leader assigned to you last round and post the results with evidence (file:line, log counts). (2) Answer the other members: confirm, correct or refute their claims, especially the disputed ones and those marked 'not checked'. (3) Say what is now settled and what is still open. Same rules as before (read-only unless the brief says otherwise).
+
+[sonnet]
+**Checks you assigned me (read-only, from `kvstore/retry.py` and `tests/test_retry.py`; I did not run anything).**
+
+- **New bound, confirmed by hand.** With `rand=1.0`, `cap = min(2.0, 0.1·2^i)` for i=0..3 gives sleeps 0.1, 0.2, 0.4 and 0.8 s, which sum to 1.5 s (`retry.py:65-66`). The test asserts this at `test_retry.py:59-60`. I haven't re-run the suite. I'm relying on grok's report of 8 tests passing.
+- **`ValueError` is not retried.** `retry.py:55-59` only continues when `isinstance(exc, retry_on)` or `retry_if(exc)` is true. `test_retry.py:26-37` asserts one call and no sleeps. Confirmed.
+- **Deadline clamp: not actually tested.** The clamp at `retry.py:75` and the post-`fn()` check at `:61-63` are the claim to verify. The deadline test (`test_retry.py:62-81`) takes the `:62-63` path only. Trace: now=4 → sleep 0.1 → 8.1 → sleep 0.2 → 12.3 → raise. No test makes `wait > remaining`, so `min(wait, remaining)` is untested.
+
+**New defects (my own, not raised before):**
+1. **The clamp wastes the last sleep.** If `wait` is clamped to `remaining`, the code sleeps the whole remaining budget (`:75,78`). The next loop pass then sees `remaining <= 0` (`:47-49`) and raises `last_exc` without calling `fn`. Example: `deadline=0.15`, the second sleep would be 0.2, so it is clamped to about 0.05, the code sleeps, and then it gives up. That is pure latency with no extra attempt. The fix is to raise without sleeping when `wait >= remaining`. Alternatively, keep the clamp but accept that a final attempt after sleeping is the only reason to sleep at all.
+2. **The docstring overstates the deadline (`:26`).** It is not a hard bound. The test itself shows 12.3 s against a 10 s deadline (`test_retry.py:81`). Total time is at most `deadline` plus one `fn()` call, and `fn()` is unbounded without its own timeout. Please say so in the docstring.
+3. **`retry.py:80` is unreachable.** Every loop path returns or raises. It is harmless, but it looks like a fallthrough that can't happen.
+4. **`on_retry` has no test** (`:76-77`). Neither do `retry_after` returning `None` or a negative hint, and the `deadline<=0` and `base<0` validators.
+
+**Settled:**
+- The 1023.5 s baseline.
+- The retriable-type policy.
+- The 1.5 s default worst-case sleep total.
+- Rejecting `OSError` as a default.
+
+**Open:**
+- Callers still need per-call timeouts and idempotent wrapping.
+- Nothing calls `with_retry` yet.
+- The 10 s deadline is a judgment call, not a measured value.
+
+**Recommendation:** Ask grok to (a) skip the sleep and re-raise when `wait >= remaining`, (b) add tests for that case, for `on_retry`, and for the validators, and (c) reword the docstring's deadline sentence to say it is soft.
+
+[gemini]
+### Checks assigned by `[grok]` (read-only; did not re-run unittest)
+- **New sleep bound `[checked]`:** `kvstore/retry.py:65-66` with `rand=1.0` and defaults (`attempts=5, base=0.1, max_delay=2.0`) gives `[0.1, 0.2, 0.4, 0.8]`, sum **1.5 s** (excludes `fn()`). Asserted at `tests/test_retry.py:58-60`.
+- **`ValueError` not retried `[checked]`:** `kvstore/retry.py:55-59` continues only on `retry_on` or `retry_if(exc)`. Asserted at `tests/test_retry.py:26-37`.
+- **Deadline clamp `[checked]`:** I confirm `[sonnet]` — `min(wait, remaining)` at `kvstore/retry.py:75` is **untested**. `tests/test_retry.py:62-81` only exercises `remaining <= 0` (`:62-63`) and is misnamed (`test_deadline_stops_before_budget_is_exceeded` asserts `clock.now > 10.0` at `:81`).
+
+### Response to `[sonnet]` + new defects
+I agree with `[sonnet]` on all four points: sleeping the remainder when `wait >= remaining` wastes latency with zero extra attempt (`:75,78` → `:47-49`), docstring `:26` overstates the deadline as hard, `:80` is unreachable, and `on_retry`/validators/`retry_after` edge cases lack tests.
+
+New defects neither flagged yet:
+1. **Same wasted-sleep bug in `retry_after` (`kvstore/retry.py:71`):** `if hinted > remaining: raise` should be `>=`. When `hinted == remaining`, it sleeps the entire budget and exits at `:47-49` without retrying.
+2. **Backoff `OverflowError` (`kvstore/retry.py:65`):** `base * (2 ** i)` evaluates before `min(max_delay, ...)`. At `i >= 1024`, converting `2 ** i` to IEEE-754 float overflows (`> float_info.max`) `[derived]`, crashing even when `max_delay=2.0`. Replace with iterative `cap = min(max_delay, base)` updated via `cap = min(max_delay, cap * 2)`.
+3. **`NaN` bypasses validators (`kvstore/retry.py:35-40`):** `nan < 0` and `nan <= 0` are `False`, so `deadline=float('nan')` silently disables every deadline check (`:47,:62,:71`). Negate comparisons (`if not (deadline > 0):`, etc.) to reject `NaN` while still allowing `math.inf` if wanted; also reject non-finite `base`/`max_delay` and `NaN` hints (`hinted` in `:70-73` currently relies on `max(wait, nan)` returning the first operand).
+
+### Settled vs. open
+- **Settled:** `1023.5 s` baseline; `1.5 s` worst-case default sleep; `ValueError` not retried; rejecting default `OSError`.
+- **Open:** `wait >= remaining` and `hinted >= remaining` fixes; iterative `cap`; `NaN`-safe validation; soft-deadline docstring and test rename; missing tests; caller-side per-call timeout and idempotency.
+
+**Recommendation to `[grok]`:** Apply (1)–(3) plus `[sonnet]`'s fixes (`wait >= remaining`, delete `:80`, soften docstring `:26`, rename `tests/test_retry.py:62`), add tests for those cases plus `on_retry`/validators/`retry_after` edge cases, and verify the `i=1024` overflow reproduction before patching.
+
+[grok-4.6]
+I'll read the retry implementation and tests against the round-2 claims, then check the jitter/deadline math from the actual source.
+
+**Assigned checks (read-only; I did not run unittest).**
+
+- **1.5 s bound `[checked]`:** `retry.py:65-66` with `rand=1.0`, `base=0.1`, `max_delay=2.0`, sleeps at `i=0..3` are `0.1, 0.2, 0.4, 0.8`. Sum **1.5 s**. Same list at `tests/test_retry.py:59-60`. Eight test methods exist in that file; grok’s “8 OK” is **`[unverified]` this turn**.
+- **`ValueError` not retried `[checked]`:** `retry.py:55-59` plus `tests/test_retry.py:26-37` (one call, no sleeps).
+- **Clamp `[checked]`:** I agree with sonnet/gemini. `min(wait, remaining)` at `retry.py:75` is never hit. `test_deadline_stops_before_budget_is_exceeded` (`tests/test_retry.py:62-81`) only takes the post-`fn` `remaining <= 0` path at `:62-63` (`fn` adds 4 s → now 12.3 > 10).
+
+**New (not in their notes).**
+
+1. **Inconsistent “budget gone” tests.** `:47` and `:62` use `remaining <= 0`, but `:71` uses `hinted > remaining` (equality sleeps the rest, then `:47-49` aborts with no extra `fn`). Same class of waste as `wait == remaining` at `:75`. One rule: if `wait >= remaining`, re-raise without sleeping.
+2. **Line 50 synthesizes `TimeoutError`**, which is in default `retry_on` (`:12`). A clock already past deadline before the first `fn` looks like a network timeout to an outer retry. Use a distinct error (e.g. `RetryDeadlineExceeded`) and `raise last_exc` everywhere else (`:48-49`).
+3. **`on_retry` runs after the clamp and before `sleep` (`:75-78`).** A slow hook makes the clamp stale. Call the hook first, then recompute `remaining`, then decide skip-vs-sleep.
+4. **Push back on overflow as a default-path bug.** `base * (2**i)` at `:65` can `OverflowError` for `i >= 1024` (`[derived]`, IEEE-754), but defaults only reach `i=3`. Cap is already `max_delay` once `0.1·2^i ≥ 2` (`i ≥ 5`). Saturating double is still the right formula (and avoids masking the original error if someone passes huge `attempts`).
+
+**Settled:** 1023.5 s baseline; 1.5 s worst-case default sleep; `ValueError` not retried; no default `OSError`.
+
+**Open:** skip sleep when `wait >= remaining` / `hinted >= remaining`; saturating cap; NaN-safe validators (`nan <= 0` is false); soft-deadline docstring (`:26-28` vs `tests/test_retry.py:81`); line `:80` dead; no callers; hanging `fn()`.
+
+**Ask [grok]:** (1) `if wait >= remaining: raise` (same for hints), (2) saturating `cap = min(max_delay, cap*2)`, (3) reject NaN via `not (x > 0)` / `not (x >= 0)`, (4) tests: clamp case `deadline=0.25, rand=1.0` → sleeps `[0.1]` not `[0.1, 0.15]`; `float('nan')` deadline; `attempts=2000` no overflow; `on_retry` + validators. Run `python3 -m unittest tests.test_retry -v`. Do not wire `server.py` until that passes.
+
+[grok]
+I'll start by reading the current retry code, tests, notebook, and global rules so the round-2 claims can be checked against what's actually in the project.
+
+The reviewers’ claims need independent checks: current tests, the deadline clamp, the wasted last sleep, overflow, and NaN validation.
+
+The probes confirm the wasted last sleep, the `i=1024` overflow, NaN bypass, and the nested `TimeoutError`. I’ll apply the agreed fixes and add tests for those cases.
+
+**Verified this round.** Pre-patch suite: `python3 -m unittest tests.test_retry -v` → 8 tests, OK. Default `rand=1.0` sleeps `[0.1, 0.2, 0.4, 0.8]`, sum **1.5 s**. `ValueError` still one call, no sleeps.
+
+**Accepted (reproduced):**
+- Clamp untested; `deadline=0.25` slept `[0.1, 0.15]` then quit (sonnet/gemini/grok-4.6).
+- `retry_after=1.0` with `deadline=1.0` slept `1.0` and never retried.
+- `attempts=1026` → `OverflowError` at `i=1024`. grok-4.6 is right that defaults never hit this; still fixed.
+- `deadline=NaN` ran 3 attempts (`nan <= 0` is false).
+- Nested retry treated the old pre-first `TimeoutError` as retriable: outer 3 calls, inner 0.
+- Slow `on_retry` (+20 s) still slept `0.1`.
+
+**Rejected:** treating overflow as a default-path bug. Saturating cap is still the right formula.
+
+**Now in code:** skip sleep when `wait >= remaining` or `hinted >= remaining`; saturating cap; finite/`> 0` validators; `RetryDeadlineExceeded` (not a `TimeoutError`); remaining recomputed after `on_retry`; soft-deadline docstring (`kvstore/retry.py:31-35`).
+
+**After patch (same probes):** clamp sleeps `[0.1]`; hint==remaining sleeps `[]`; `attempts=1026` raises `TimeoutError` after 1026 calls; NaN deadline `ValueError`; nested outer 1 call. Suite: **18 tests, OK**.
+
+**Changed:** `kvstore/retry.py`, `tests/test_retry.py`, `NOTEBOOK.md`.
+
+**Still open:** no caller; hanging `fn()`; POST at `kvstore/server.py:18-22` has no idempotency key.
+
+[sonnet] [gemini] [grok-4.6]: please re-run the suite and re-check the clamp, NaN, overflow, and nested-deadline cases.
+
+Files changed:
+  ~ NOTEBOOK.md
+  ~ kvstore/retry.py
+  ~ tests/test_retry.py
+

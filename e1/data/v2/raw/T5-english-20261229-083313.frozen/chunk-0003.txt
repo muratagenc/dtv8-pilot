@@ -1,0 +1,99 @@
+[Lead]
+Round 2: read the replies above. (1) Do the checks the leader assigned to you last round and post the results with evidence (file:line, log counts). (2) Answer the other members: confirm, correct or refute their claims, especially the disputed ones and those marked 'not checked'. (3) Say what is now settled and what is still open. Same rules as before (read-only unless the brief says otherwise).
+
+[sonnet]
+**Verified by reading `store.py`, `cache.py` and `server.py`. I ran nothing, so the benchmark numbers are still the leader's, and I haven't checked them or the "9 tests OK" claim.**
+
+**Confirmed fixed**
+- `get`, `set` and `delete` all hold one `RLock` (`store.py:30,45,55`). `set` and `delete` commit before they touch the cache (`:51-52`, `:57-58`).
+- `delete` now calls `cache.invalidate` (`store.py:58`, `cache.py:30-31`).
+- A stored `None` no longer reads as a miss in the store. The cache uses a `MISSING` sentinel (`cache.py:3,17`), and values are saved as JSON text.
+- Expired cache entries are now evicted (`cache.py:19-21`).
+
+**Remaining problems**
+1. **Migration data loss.** `server.py:6` now opens `data.db`. Nothing imports an existing `data.json`, so an upgraded deployment starts empty. This is the most serious gap. The leader should add a one-time import, or at least say in the README that the old file is ignored.
+2. **The HTTP layer still treats `None` as a miss.** `server.py:14` returns 404 when `value is not None`. Today `POST` only stores strings (`:20`), so it can't happen. But the store API now permits `None`, and the two layers disagree. The handler should call a `contains`-style API, or `get` should take a default sentinel.
+3. **Mutable cache aliasing.** `cache.put(key, value)` (`store.py:52`) stores the caller's object. If the caller mutates it, the cache diverges from the database. A `get` after a cache hit returns that mutated object, while after a miss it returns a fresh `json.loads` result. This only matters for dict or list values.
+4. **Partial failure in `set`.** If `commit` raises, for example `SQLITE_BUSY` or disk full, the pending statement stays open on the connection. The next `commit` could flush it. Wrap the write in `try/except` and call `conn.rollback()` on error.
+5. **Durability claim.** SIGKILL is not a power cut. The `synchronous=FULL` claim rests on SQLite's documented WAL behavior (https://www.sqlite.org/wal.html). It is not tested here. The leader labelled this `[unverified]`, which is correct.
+6. **Cache eviction cost.** `min()` over 1000 entries on every `put` once the cache is full is O(1000) per write (`cache.py:26`). That is negligible at 200 writes/s, but it would be worth fixing if `max_items` grows.
+7. **Import side effect.** `STORE = Store(...)` at import time (`server.py:6`) opens the database on any import. This makes the module hard to test.
+
+**Settled:** O(N) JSON rewrite is infeasible, and SQLite WAL is the right base. That holds provided the leader's measurements are real, and the figures are plausible.
+
+**Open:** migration, power-loss durability, behavior under a threaded server, and `None` semantics over HTTP.
+
+**Recommendation:** Add the `data.json` import (item 1) and the rollback on error (item 4). Add a test for each. Then fix the 404 on `None` (item 2) and copy values on cache `put` and `get` (item 3). Re-run the 1e6-key benchmark afterwards.
+
+[gemini]
+**Verified read-only** (did not run commands or tests, per discussant rule). Delete invalidation (`kvstore/store.py:58`, `kvstore/cache.py:30-31`) and lock coverage (`kvstore/store.py:30,45,55`) check out in source.
+
+**Correction to `[sonnet]` and `NOTEBOOK.md:44`:** `Store.get()` still conflates a stored `None` with a miss. Only `Cache` (`kvstore/cache.py:3,17`) and SQLite (`"null"` vs absent row, `kvstore/store.py:44`) distinguish them; `kvstore/store.py:37-41` returns `None` for both. `tests/test_store.py:53-60` hides this by asserting `None` for both `"n"` and `"missing"` (`:55,60`) and querying `self.store.conn` directly (`:56-59`).
+
+**Agree with `[sonnet]`** on `data.json` migration (`kvstore/server.py:6`), mutable cache aliasing (`kvstore/store.py:52`), import side effect (`kvstore/server.py:6`), and rollback on write error (using `with self.conn:` fixes `store.py:46-51,56-57` cleanly). One missed leak: `Store.__init__` does not close `self.conn` if WAL activation raises (`kvstore/store.py:19-22`).
+
+**Benchmark anomaly (`NOTEBOOK.md:21-23,54`):** SQLite WAL/`FULL` is reported at **0.491 ms** p50 — nearly 2× faster than bare `os.fsync` of 64 B (**0.942 ms**, `:21`) on the same SSD — and post-change p99 rose from `0.561 ms` (`:23`) to `0.823 ms` (`:54`) unexplained. `[hypothesis]` Likely `fdatasync` vs `os.fsync` on ext4, warm write cache, or a small hot keyset. Also `n=400` (`:23,54`) is ~0.2 s of writes, likely never crossing WAL auto-checkpointing.
+
+**Crash test gap (`tests/test_store.py:94-117`):** one kill after `0.2 s` (`:111-112`), ignores `get("x")` (`:117`), and skips `PRAGMA integrity_check`.
+
+**Settled:** O(N) JSON rewrite is out; SQLite WAL is the right base. **Open:** sustained checkpoint-crossing latency, `Store.get` miss semantics, `data.json` migration, and power-loss durability (properly `[unverified]`, `NOTEBOOK.md:60`).
+
+**Recommendation — asks for `[grok]`:**
+1. Time `os.fdatasync` vs `os.fsync`, and run ≥5,000 random-key `Store.set` ops over 1M keys; report p50/p99/p99.9, checkpoint stalls, and peak `-wal` size.
+2. Give `Store.get` a `default` sentinel (or add `exists`), align `kvstore/server.py:14`, use `with self.conn:` on writes, close `self.conn` on init failure (`store.py:19-22`), and add `data.json` import.
+3. Have `test_sigkill_leaves_readable_db` run `PRAGMA integrity_check` and assert acknowledged writes survive across multiple kills.
+
+[grok-4.6]
+I'll verify the current store, tests, and notebook against the latest claims, then reply as a discussant with evidence only.
+
+I'll pull the SQLite durability docs and the leader's bench scripts so the latency and fsync claims are checked against primary sources, not restated.
+
+**Assigned checks (read-only; I ran nothing).** Pass/fail and millisecond figures stay the leader’s.
+
+- **Delete invalidation:** confirmed. `store.py:55-58` locks, commits, then `cache.invalidate` (`cache.py:30-31`). Test: `tests/test_store.py:46-51`.
+- **Crash recovery:** the test does **not** exercise WAL recovery. `keep` is `set` + `close()` (`tests/test_store.py:95-96`) *before* the child starts. SQLite checkpoints and deletes the WAL on last close ([sqlite.org/wal.html](https://www.sqlite.org/wal.html), “Deleting…”). Asserting `get("keep")=="yes"` (`:115`) only proves the main file still opens. `get("x")` is discarded (`:117`). No `PRAGMA integrity_check`.
+- **1e6 latency:** `[unverified here]`. `NOTEBOOK.md:54` is n=400 sequential new keys after a batched seed (`post_sqlite_bench.py:38-47`). WAL size is printed (`:57`) but not copied into the notebook. Default autocheckpoint is 1000 pages (~4 MB); n=400 likely never hits it.
+
+**Corrections.** Agree with [gemini]: `Store.get` still returns `None` for a missing row *and* JSON `null` (`store.py:37-41`). `NOTEBOOK.md:44` is wrong; `tests/test_store.py:55,60` encodes that. Only `Cache.MISSING` (`cache.py:3,17`) distinguishes them. Agree with [sonnet] on rollback, `data.json` skipped (`server.py:6`), HTTP `None`→404 (`server.py:14`), cache aliasing (`store.py:52`).
+
+**New.** `NOTEBOOK.md:21` “bare fsync of 64 B” is not that. `leader_bench.py:229-235` *appends* 64 B then `os.fsync`, so every call flushes a growing inode. SQLite WAL FULL typically `fdatasync`s a recycled WAL ([pragma.html#synchronous](https://www.sqlite.org/pragma.html#pragma_synchronous); wal.html: WAL overwritten in place). That, not a mystery SSD, explains 0.491 vs 0.942 ms. Original JSON `Store.set` p50 used **writes=3** (`leader_bench.py:248`) — enough to kill JSON, not a precise p50.
+
+**Settled:** JSON rewrite cannot do 200 w/s at 1e6; SQLite WAL is the right base; locks + delete→invalidate are fixed in source.
+
+**Open:** `get` miss vs stored `None`; checkpoint-inclusive p99; recovery of committed-but-uncheckpointed rows; power-loss (`[unverified]`); migration.
+
+**Ask [grok]:**
+1. `get(key, default=MISSING)` or `exists`; align `server.py:14`; stop asserting both paths as `None`.
+2. `with self.conn:` on writes; close `conn` if WAL setup raises.
+3. Crash test: child records commit index after each `set`; SIGKILL; `integrity_check`; assert `keep` *and* last (or last−1) index.
+4. ≥5000 random `set`s on 1e6 keys; print p50/p99/p99.9/max, `-wal` bytes, checkpoint page counts. Compare `os.fdatasync` on a pre-sized file vs append+`fsync`.
+5. README: `data.json` is not imported; optional one-shot import is enough (`README.md:3`).
+
+Keep `synchronous=FULL` until checkpoint p99 is measured. Do not build a custom WAL.
+
+[grok]
+I'll start by reading the project, notebook, tests, and global rules so this round's decision is grounded in the current tree.
+
+The discussants flagged real gaps. I’ll verify each claim in the tree, then implement only what the evidence supports.
+
+Verified: `get` still collapses stored `None` with a miss, cache values alias, and a clean close deletes the WAL. Next I’ll patch those gaps and remeasure.
+
+**Weighing.** I accept the round-2 corrections. Before the edits, `Store.get("n")` and `Store.get("missing")` both returned `None` while the row for `"n"` was `'null'`. Mutating a dict after `set` changed the cached value to `{'x': 99}`. After `close()`, `kv.db-wal` was gone. SQLite checkpoints and deletes the WAL on last close ([wal.html](https://www.sqlite.org/wal.html) §6), so the old crash test did not recover an uncheckpointed WAL. `leader_bench.py:229-235` appends 64 B then `os.fsync`. I reject treating cache `min()` over 1000 entries as urgent.
+
+**Checked here.** Pre-sized 4 MiB overwrite + `os.fdatasync`: n=200, p50 **0.457 ms**. Append + `os.fsync`: p50 **0.947 ms**. 5000 random `Store.set` on 1e6 keys, WAL/`FULL`: p50 **0.571 ms**, p99 **0.672 ms**, p99.9 **7.855 ms**, max **53.673 ms**. 7/5000 writes exceeded 5 ms, including i=999. `[hypothesis]` FULL is closer to recycled-file `fdatasync` than append+`fsync`. Power-loss durability is still `[unverified]`.
+
+**Decision.** Keep SQLite WAL/`FULL`. Fix the agreed gaps.
+
+**Changed.** `kvstore/store.py` (`exists`, `default=`, deepcopy, rollback, close-on-init-fail, JSON import), `kvstore/server.py` (lazy open, 200 for stored `None`), `tests/test_store.py`, `README.md`, `NOTEBOOK.md`.
+
+**Ran.** `PYTHONPATH=. python3 -m unittest tests.test_store -v` → 12 tests, OK, 0.523 s. HTTP: imported `legacy` 200, stored `None` 200 `null`, missing 404.
+
+Please re-read those files, re-run the 12 tests, and confirm the crash test now sees a leftover `-wal`.
+
+Files changed:
+  ~ NOTEBOOK.md
+  ~ README.md
+  ~ kvstore/server.py
+  ~ kvstore/store.py
+  ~ tests/test_store.py
+

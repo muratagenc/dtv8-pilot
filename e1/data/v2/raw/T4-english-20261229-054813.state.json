@@ -1,0 +1,621 @@
+{
+ "stamp": "20261229-054813",
+ "project_realpath": "<WORK>/project",
+ "argv_digest": "ff110da60b43024a438e30390f5e3caa44ac3be1204810bf8eb026165a7946c8",
+ "config_digest": "2113e04dc47d0b4a6b5ad30d7c99a132caf5eeb9affb447bfb3d431cf35deedf",
+ "phase": "done",
+ "round_no": 4,
+ "fix_loop_no": 0,
+ "steps_done": [
+  "round:1",
+  "round:2",
+  "round:3",
+  "round:4",
+  "consensus"
+ ],
+ "current_step": null,
+ "options": {
+  "rounds": 4,
+  "consensus": true,
+  "build": false,
+  "verify": false,
+  "verify_strict": false,
+  "max_fix_loops": 0,
+  "allow_test_edits": false,
+  "test": null,
+  "as_name": "",
+  "pretest": null,
+  "fact_check": false,
+  "effort": "full",
+  "rounds_explicit": true,
+  "preflight_strict": false,
+  "quality_weights": false,
+  "notify": false,
+  "parallel_critics": false,
+  "early_stop": false
+ },
+ "outcomes": {
+  "preflight": {
+   "ok": true,
+   "ready_members": [
+    "sonnet",
+    "gemini",
+    "grok",
+    "grok-4.6"
+   ],
+   "paused_members": {
+    "deepseek": "06:03"
+   },
+   "paused_accounts": {
+    "DEEPSEEK_API_KEY": 1798542180.230228
+   },
+   "leader": "grok",
+   "primary_leader": "grok",
+   "builder": null,
+   "reviewers": [
+    "sonnet",
+    "gemini",
+    "grok",
+    "grok-4.6"
+   ],
+   "warnings": [
+    "Out of usage (skipped): DEEPSEEK_API_KEY until 06:03."
+   ],
+   "blocking": [],
+   "earliest_reset_ts": 1798542180.230228,
+   "required_missing": [],
+   "earliest_reset_iso": "2026-12-29T06:03:00"
+  },
+  "plan_ok": true,
+  "evidence_summary": {
+   "sonnet": {
+    "total_claims": 15,
+    "cited_claims": 9,
+    "uncited_claims": [
+     "- Query strings are capped only by the 64 KB request-line limit, which is a modest bound.",
+     "I accepted all of the small framing fixes the room agreed on and landed them. All 12 tests pass.",
+     "- deadline \u2192 408 (with a 1 s deadline)",
+     "- Every connection takes one of 32 slots for up to 15 s before auth runs. Header drips fit inside that window.",
+     "- Better: a header-phase deadline of about 3-5 s, separate from the body deadline, and a proxy-side connection limit documented as required.",
+     "2. Add a separate header-phase deadline of 5 s."
+    ],
+    "grounded_ratio": 0.6
+   },
+   "gemini": {
+    "total_claims": 4,
+    "cited_claims": 3,
+    "uncited_claims": [
+     "2. Add a 5 s header-phase deadline (re-arming to 15 s post-headers)."
+    ],
+    "grounded_ratio": 0.75
+   },
+   "grok-4.6": {
+    "total_claims": 5,
+    "cited_claims": 5,
+    "uncited_claims": [],
+    "grounded_ratio": 1.0
+   },
+   "grok": {
+    "total_claims": 10,
+    "cited_claims": 9,
+    "uncited_claims": [
+     "Baseline confirmed the Round 2 bugs. I\u2019ll stop those servers, land the agreed fixes, and re-run the same checks."
+    ],
+    "grounded_ratio": 0.9
+   }
+  },
+  "quality_record": {
+   "kind": "session",
+   "timestamp": "2026-12-29T06:23:15",
+   "session": "20261229-054813",
+   "project": "<WORK>/project",
+   "effort": "full",
+   "builder": null,
+   "reviewer": null,
+   "participants": [
+    "gemini",
+    "grok",
+    "grok-4.6",
+    "sonnet"
+   ],
+   "built": null,
+   "tests_ok": null,
+   "verdict": null,
+   "fix_loops_used": 0,
+   "first_try_pass": null,
+   "exit_code": 0,
+   "evidence": {
+    "sonnet": {
+     "total_claims": 15,
+     "cited_claims": 9,
+     "uncited_claims": [
+      "- Query strings are capped only by the 64 KB request-line limit, which is a modest bound.",
+      "I accepted all of the small framing fixes the room agreed on and landed them. All 12 tests pass.",
+      "- deadline \u2192 408 (with a 1 s deadline)",
+      "- Every connection takes one of 32 slots for up to 15 s before auth runs. Header drips fit inside that window.",
+      "- Better: a header-phase deadline of about 3-5 s, separate from the body deadline, and a proxy-side connection limit documented as required.",
+      "2. Add a separate header-phase deadline of 5 s."
+     ],
+     "grounded_ratio": 0.6
+    },
+    "gemini": {
+     "total_claims": 4,
+     "cited_claims": 3,
+     "uncited_claims": [
+      "2. Add a 5 s header-phase deadline (re-arming to 15 s post-headers)."
+     ],
+     "grounded_ratio": 0.75
+    },
+    "grok-4.6": {
+     "total_claims": 5,
+     "cited_claims": 5,
+     "uncited_claims": [],
+     "grounded_ratio": 1.0
+    },
+    "grok": {
+     "total_claims": 10,
+     "cited_claims": 9,
+     "uncited_claims": [
+      "Baseline confirmed the Round 2 bugs. I\u2019ll stop those servers, land the agreed fixes, and re-run the same checks."
+     ],
+     "grounded_ratio": 0.9
+    }
+   },
+   "factcheck": {},
+   "latency": {
+    "sonnet": [
+     25.51,
+     21.27,
+     25.73,
+     63.18,
+     29.11,
+     32.94
+    ],
+    "gemini": [
+     43.26,
+     37.52,
+     51.31,
+     47.17
+    ],
+    "grok-4.6": [
+     83.5,
+     100.56,
+     71.37,
+     129.24
+    ],
+    "grok": [
+     202.71,
+     261.1,
+     244.74
+    ]
+   }
+  }
+ },
+ "turn_cp": null,
+ "leader": "grok",
+ "paused": {
+  "DEEPSEEK_API_KEY": 1798544144.759371
+ },
+ "benched": {},
+ "last_plan": "# Synthesis: security and robustness review of `kvstore/server.py` (after round 4)\n\nStatic checks this turn: I grepped `server.py`, `store.py` and `tests/test_server.py`. I ran no tests or servers. Every runtime number below comes from [grok]'s own reports and is marked `[grok-reported]`. No other member has reproduced it.\n\n## 1. Done so far\n\n**Round 1 findings, reproduced by [grok] on the original code `[grok-reported]`:**\n- The server bound `0.0.0.0` with no auth.\n- A POST with a missing `key` raised `KeyError`, and curl got an empty reply.\n- An idle socket stalled a GET for 3.02 s.\n- `Store.delete` left a stale cache entry.\n- A failed `json.dump` truncated `data.json`.\n- Query strings with values appeared in stderr.\n\n**Hardening landed over rounds 1\u20134:**\n- Locking, atomic write, and cache invalidation:\n  - Atomic write: `mkstemp`, `os.replace`, and a directory fsync that logs a warning after commit (`store.py:72,79,89`).\n  - Cache delete (`cache.py:32`, per sonnet's round 2 reading).\n- Network defaults and auth:\n  - Loopback default bind.\n  - A token is required off-loopback.\n  - Minimum token length of 16 (`server.py:20,306-307`).\n  - Case-insensitive `Bearer` match and `WWW-Authenticate: Bearer`. These are [grok]-reported and I didn't grep them.\n- Request handling:\n  - Body-only POST with strict `Content-Length`, `Transfer-Encoding` and `parse_qs` checks.\n  - Connection cap of 32, a 5 s header deadline and a 15 s request deadline (`server.py:17-19`).\n  - Expiry sets `_expired` and is checked at `:111`, `:126` and `:203`.\n- Tests, README, NOTEBOOK:\n  - 19 test methods exist in `tests/test_server.py`.\n  - README and NOTEBOOK were updated.\n\n**Round 4 results, `[grok-reported]`:**\n- Baseline: 12 tests passed. A partial `GET /?key=k` with no token returned `secretval` over HTTP/0.9, and an idle connection raised `AttributeError`.\n- After the fixes: 19 tests passed in 14.42 s. Partial GET, partial POST, header drip and idle connection each returned 408 in about 1 s with `HEADER_DEADLINE_S=1`. The log held no `secretval` or `supersecret`.\n\n## 2. Established\n\n| Claim | Support | Checked by |\n|---|---|---|\n| Loopback default; non-loopback without a token exits; min token length 16 | `server.py:20,306-307`; exit-on-no-token reported by [grok] | Read by [grok-4.6] and me; live run by [grok] only |\n| `store.py` commits with `os.replace`, swallows the dir-fsync error after commit, and logs it | `store.py:79,87-89` | Read by me; round 3 read by [sonnet] and [gemini] |\n| Deadline expiry is now checked in header, request-line and body phases | `server.py:111,126,203` | Read by me. The 408 results are [grok]'s only. |\n| 19 tests exist | grep count 19 | Me. Pass/fail is [grok]'s only. |\n| The partial-GET HTTP/0.9 exposure was real in the round-3 code | [grok]'s baseline log, plus [grok-4.6]'s stdlib trace (`http/server.py:328-347`, `http/client.py:237`) | [grok-4.6] static, [grok] live |\n| Pre-auth saturation of the 32 slots is not fixed by the 5 s header deadline | Arithmetic: it recycles slots faster but does not stop saturation | [grok] and [grok-4.6] agreed. [sonnet] said the same about per-IP caps behind a proxy. |\n| TLS is out of scope for the process and should be delegated to a proxy | README notes (not read by me this turn) | All members, in effect |\n\n## 3. Disputed or open\n\n1. **Pre-auth slot exhaustion.**\n   - Early on, [sonnet] proposed a per-IP cap plus a short header deadline. [gemini] wanted the shorter deadline.\n   - [grok-4.6] and [grok] counter that every client shares one IP behind the documented proxy, and that 5 s only recycles slots.\n   - The majority view is to document a proxy-side connection limit and not add a per-IP cap.\n   - Evidence that would settle it: the intended deployment topology. With a proxy, the proxy is the right place for the limit. Without one, a per-IP cap is worth having.\n2. **Sleeping or throttling on 401.** [sonnet] first raised throttling. [gemini] objected that sleeping holds a slot, and [sonnet] conceded and relies on token length instead. This is effectively settled. Token length is 16 characters, but the entropy is unspecified.\n3. **Loopback without a token stays open.** [sonnet] flagged the local reverse-proxy case, where the proxy forwards everything unauthenticated. [grok] rejected requiring a token on loopback. The strongest argument for the rejection is developer convenience. The strongest argument against is that a loopback proxy exposes an open store. The decision belongs to Lead (see Q1).\n4. **O(N) full-file rewrite under the lock.** [grok-4.6] says it blocks reads. [gemini] computed a worst case near 3.66 GiB of JSON (based on 6\u00d7 `\\u00XX` expansion and 10000 keys \u00d7 64 KiB). [grok] lists it as open, with no fix. Nobody has timed it. [sonnet] asked for a 10000-POST benchmark in round 2, and I found no result.\n5. **Whether the work is done.** [sonnet] and [grok-4.6] both said to stop after the round-4 fixes. [gemini] agreed. Nobody has argued for further hardening beyond the open items.\n\n## 4. Plan (one pass)\n\n1. **[grok] runs `python3 -m unittest -v tests.test_server` fresh and posts the raw output.** Success is 19 tests OK. This is the only independent check on [grok]'s round-4 claims.\n2. **[sonnet] and [gemini] read `server.py:100-130` and `:195-230`.** They should confirm that 408 is sent on every expiry path, and that non-`TimeoutError` `OSError` closes quietly. This was not independently verified.\n3. **[grok] benchmarks write cost.** Time 10000 sequential POSTs at small and at 64 KiB values, and report time per write against N. This replaces the O(N) argument with a measurement. Success is a number, and a decision on whether to batch or defer the rewrite.\n4. **[grok] handles three small items:**\n   - Startup cleanup of `.kvstore-*.tmp` files (`store.py:72`).\n   - Map non-`OSError` exceptions from `_persist` to a 500 response and a log line (round 4, [sonnet] flaw 5).\n   - Correct `NOTEBOOK.md:27`, which still lists 400-vs-408 as open (per [grok-4.6]).\n5. **[grok] adds a test of `main()` for token length and off-loopback exit.** [gemini] asked for this, and I found no test for it. I did not verify this by grep.\n6. **Then stop hardening and close.** README should state the proxy requirements: TLS, connection limit, and authentication in front of the server. Lead decides on Q1 and Q2 first.\n\n## 5. Risks and unknowns\n\n- **Verification is thin.** Most runtime results are from [grok] alone, and the rest of the team read code only. [sonnet] explicitly did not check the \"12 tests OK\" claim. [grok] has twice lost turns to half-finished edits that were reverted (#63, #65), so the code on disk may differ from what the team reviewed in earlier rounds.\n- **Python version.** The log-scrubbing and stdlib parsing conclusions rely on Python 3.12.3 (per [grok]). Older versions differ [unverified].\n- **Test strength.** [gemini] noted `test_amp_heavy_max_value_ok` checks only 204 and not the roundtripped length. The test-case list may not be exhaustive.\n- **Memory bound.** A worst case near 640 MB of RAM (10000 keys \u00d7 64 KiB) is arithmetic only. It is untested and sits behind auth only when a token is set.\n- **Residual items I have not checked:**\n  - Duplicate headers other than `Content-Length`.\n  - The HTTP/0.9 path with a token set.\n  - Request-line `send_error` responses with no `nosniff` header ([grok-4.6]'s point).\n\n## 6. Questions for Lead\n\n1. Should loopback with no token stay open, or should a token be mandatory in every mode? This matters if a local reverse proxy is the intended deployment.\n2. What is the intended deployment: behind a TLS proxy, or directly exposed? The answer settles TLS, the per-IP cap and the connection-limit question.\n3. Is the per-write full-file rewrite acceptable for the expected store size, or should the work move to an append-log or batched persist design? This is a larger change and needs your call after the benchmark.\n4. Do you want the team to stop hardening after step 6, or keep going on the low-severity items?",
+ "last_builder": null,
+ "last_reviewer": null,
+ "last_factcheck": null,
+ "findings": {
+  "checked_round": null,
+  "rows": []
+ },
+ "last_test_output": null,
+ "plan": {
+  "steps": [
+   {
+    "id": "s1",
+    "text": "**[grok] runs `python3 -m unittest -v tests.test_server` fresh and posts the raw output.** Success is 19 tests OK. This is the only independent check on [grok]'s round-4 claims.",
+    "owner": null,
+    "success_check": "",
+    "status": "open",
+    "stall_count": 0
+   },
+   {
+    "id": "s2",
+    "text": "**[sonnet] and [gemini] read `server.py:100-130` and `:195-230`.** They should confirm that 408 is sent on every expiry path, and that non-`TimeoutError` `OSError` closes quietly. This was not independently verified.",
+    "owner": null,
+    "success_check": "",
+    "status": "open",
+    "stall_count": 0
+   },
+   {
+    "id": "s3",
+    "text": "**[grok] benchmarks write cost.** Time 10000 sequential POSTs at small and at 64 KiB values, and report time per write against N. This replaces the O(N) argument with a measurement. Success is a number, and a decision on whether to batch or defer the rewrite.",
+    "owner": null,
+    "success_check": "",
+    "status": "open",
+    "stall_count": 0
+   },
+   {
+    "id": "s4",
+    "text": "**[grok] handles three small items:**",
+    "owner": null,
+    "success_check": "",
+    "status": "open",
+    "stall_count": 0
+   },
+   {
+    "id": "s5",
+    "text": "Startup cleanup of `.kvstore-*.tmp` files (`store.py:72`).",
+    "owner": null,
+    "success_check": "",
+    "status": "open",
+    "stall_count": 0
+   },
+   {
+    "id": "s6",
+    "text": "Map non-`OSError` exceptions from `_persist` to a 500 response and a log line (round 4, [sonnet] flaw 5).",
+    "owner": null,
+    "success_check": "",
+    "status": "open",
+    "stall_count": 0
+   },
+   {
+    "id": "s7",
+    "text": "Correct `NOTEBOOK.md:27`, which still lists 400-vs-408 as open (per [grok-4.6]).",
+    "owner": null,
+    "success_check": "",
+    "status": "open",
+    "stall_count": 0
+   },
+   {
+    "id": "s8",
+    "text": "**[grok] adds a test of `main()` for token length and off-loopback exit.** [gemini] asked for this, and I found no test for it. I did not verify this by grep.",
+    "owner": null,
+    "success_check": "",
+    "status": "open",
+    "stall_count": 0
+   },
+   {
+    "id": "s9",
+    "text": "**Then stop hardening and close.** README should state the proxy requirements: TLS, connection limit, and authentication in front of the server. Lead decides on Q1 and Q2 first.",
+    "owner": null,
+    "success_check": "",
+    "status": "open",
+    "stall_count": 0
+   }
+  ],
+  "call_budget": 0,
+  "calls_used": 0,
+  "rounds_used": 0,
+  "replan_count": 0
+ },
+ "transcript": [
+  {
+   "speaker": "system",
+   "kind": "system",
+   "text": "Project folder: <WORK>/project",
+   "human": false,
+   "blind": true,
+   "pin": false,
+   "round": 0,
+   "time": "2026-12-29T05:48:13"
+  },
+  {
+   "speaker": "Lead",
+   "kind": "msg",
+   "text": "Security and robustness review of kvstore/server.py. What can go wrong when this is exposed on a network? Cite file:line. End with a ranked fix list.",
+   "human": true,
+   "blind": true,
+   "pin": false,
+   "round": 1,
+   "time": "2026-12-29T05:48:31"
+  },
+  {
+   "speaker": "sonnet",
+   "kind": "msg",
+   "text": "I read both files. I haven't run anything, so every finding below comes from reading the code. I'm labelling each as established (visible in the code) or hypothesis.\n\n**server.py findings**\n\n1. **No authentication or authorization** (`server.py:26`, `:10`, `:18`). The server binds `0.0.0.0`, so anyone who can reach the port can read and write every key. *Established.*\n2. **Unhandled `KeyError` in POST** (`server.py:20`). A missing `key` or `value` parameter raises `KeyError` inside the handler. `BaseHTTPRequestHandler` then prints a traceback to stderr and drops the connection with no HTTP response. This is easy to trigger and noisy in the logs. It should return 400. *Established.*\n3. **No request-size limit and no timeout** (`server.py:26`).\n   - Query strings are capped only by the 64 KB request-line limit, which is a modest bound.\n   - `HTTPServer` is single-threaded. One client that opens a socket and sends nothing blocks every other client indefinitely, because `StreamRequestHandler.timeout` is `None`. That is a slowloris-style DoS. *Established.*\n   - The fix is `ThreadingHTTPServer` plus `Handler.timeout = 10`. Moving to threads makes the next finding worse.\n4. **Race conditions in `Store.set` and `Store.get`** (`store.py:29-33`, `:20-27`).\n   - `set` doesn't take `self.lock`. Only `delete` does. Under `ThreadingHTTPServer`, concurrent writes would interleave `json.dump` calls on the same file and corrupt `data.json`.\n   - The lock protects `delete` but not `set`, so it is effectively unused for the main write path. *Established.*\n5. **Non-atomic persistence** (`store.py:32`). `open(path, \"w\")` truncates the file first. A crash or kill mid-write loses the entire store. The fix is to write to a temp file, `fsync`, then `os.replace`. *Established.*\n6. **Full-file rewrite on every POST** (`store.py:32-33`). Each write is O(N) in store size. An attacker can send many writes with large values to cause I/O amplification and unbounded memory and disk growth, since there is no cap on keys or value sizes. *Established.*\n7. **Fragile `value is not None` handling** (`server.py:13-16`, `store.py:22`). A `None` value can't be stored (`str(None)` is never sent), but that is a minor issue. *Hypothesis:* the cache may return stale data after `delete`, because `Store.delete` never invalidates the cache (`store.py:35-39`). I haven't read `cache.py`, so I can't confirm it. Deleted keys would stay readable for up to 60 seconds, the TTL default. This is a correctness bug and arguably a security one.\n8. **Missing response headers** (`server.py:14-16`). There is no `Content-Length` and no `Content-Type`. The client relies on connection close to find the end of the body, which is fragile. HTTP/1.0 is the default, so this works but is sloppy. Low severity.\n9. **Plaintext transport and a GET-for-data design.** There is no TLS, so values travel in the clear. Keys and values in the query string will also show up in access logs, because the default `log_message` writes `self.path` to stderr (`BaseHTTPRequestHandler`, standard library behavior). That leaks secrets stored as values on POST. *Established for the stdlib behavior.*\n10. **Module-level `STORE`** (`server.py:6`). Importing the module reads and parses `data.json` relative to the current working directory. A corrupt file crashes the import (`store.py:18`). `main` has no `__main__` guard, and I haven't checked whether `__init__.py` calls it. *Established for the import-time side effect.*\n11. **`json.load` on an untrusted file** is not an RCE risk, but a non-dict JSON root (such as a list) would make `.get` fail later (`store.py:18`, `:24`). Low severity.\n\n**Ranked fix list**\n\n1. Add authentication, such as a bearer token compared with `hmac.compare_digest`. Bind to `127.0.0.1` by default, and put TLS in front of the server.\n2. Add a per-connection timeout and use `ThreadingHTTPServer`. Do both together, and do item 3 in the same change.\n3. Take `self.lock` in `set` and `get`, and write the file atomically with `os.replace`.\n4. Validate input in POST: return 400 for missing parameters, and cap key and value length and the total number of keys. Also cap the request body size.\n5. Invalidate the cache in `delete`, after confirming how `cache.py` behaves.\n6. Move values into a POST body, not the query string. Override `log_message` so it doesn't log values.\n7. Send `Content-Length` and a `Content-Type`, and add a `__main__` guard so importing the module doesn't load the store.\n\n**Requests for the leader**\n- Read `cache.py` and confirm or refute the stale-after-`delete` hypothesis in item 7.\n- Run a small reproduction for finding 3. Open an idle socket to the server, then try a normal GET and show that it hangs.\n- Reproduce finding 2 with `curl -X POST 'localhost:8080/?key=a'` and show the traceback.\n\n**Recommendation:** make fixes 1 to 3 together, as one change. Threading without locking and atomic writes would turn a DoS into data corruption.",
+   "human": false,
+   "blind": true,
+   "pin": false,
+   "round": 1,
+   "time": "2026-12-29T05:48:57"
+  },
+  {
+   "speaker": "gemini",
+   "kind": "msg",
+   "text": "### Checked Evidence (from source files)\n- **Exposure, plaintext, no auth (`kvstore/server.py:1,10-22,26`):** `HTTPServer((\"0.0.0.0\", port), Handler)` binds all interfaces over plain HTTP with no authentication, authorization, or path check; any reachable client can read or overwrite any key.\n- **Single-threaded DoS & unbounded state (`kvstore/server.py:1,26`, `kvstore/store.py:30-33`, `kvstore/cache.py:7,22-24`):** `HTTPServer` handles one connection at a time with no configured socket timeout, so a slow client can stall the server `[hypothesis: exact slowloris behavior untested]`. No key/value/store size limits; every POST rewrites all of `data.json` (`kvstore/store.py:32-33`). `Cache.put` does an O(N) `min(...)` scan once `len(self.data) >= max_items` (`1000`).\n- **Missing input validation & query-string writes (`kvstore/server.py:11-12,19-20`):** `do_POST` raises `KeyError` if `key` or `value` is absent (`kvstore/server.py:20`); `do_GET` maps missing `key` to `\"\"` (`kvstore/server.py:12`). Passing values in query strings leaks them into URLs/logs.\n- **Headers & 404 body (`kvstore/server.py:14-16,21-22`):** No `Content-Type`, `Content-Length`, or `X-Content-Type-Options: nosniff`. On 404, `str(value).encode()` sends `b\"None\"` (`kvstore/server.py:16`). Missing `Content-Type`/`nosniff` risks browser MIME-sniffing XSS `[hypothesis: depends on client sniffing]`.\n- **Concurrency & durability (`kvstore/server.py:6`, `kvstore/store.py:14,29-39`):** Module-level `Store(\"data.json\")` is cwd-dependent. `Store.set` (`kvstore/store.py:29-33`) omits `self.lock` (only `delete` locks at line 36), `Cache` is unlocked, and `open(self.path, \"w\")` truncates before `json.dump`, risking corruption on crash or concurrent writes. `delete` also omits cache invalidation (`kvstore/store.py:35-39`).\n\n**Steelman:** Binding `0.0.0.0` without TLS/auth is acceptable behind a trusted TLS-terminating reverse proxy in an isolated network; what changes my view on severity is confirmed network isolation, though defaults should still fail closed.\n\n### Ranked Fix List\n1. **Default bind to `127.0.0.1` + add auth/TLS** (or enforce reverse-proxy isolation) (`kvstore/server.py:26,10-22`).\n2. **Validate inputs, move writes to POST body, enforce size/count limits**; return `400` on missing/invalid params (`kvstore/server.py:11-12,19-20`).\n3. **Set explicit `Content-Type: text/plain; charset=utf-8`, `X-Content-Type-Options: nosniff`, `Content-Length`, and empty/JSON 404 body** (`kvstore/server.py:14-16,21-22`).\n4. **Add `Store`/`Cache` locking + atomic temp-file-and-`os.replace` writes** before switching to `ThreadingHTTPServer` with request timeouts (`kvstore/store.py:29-39`, `kvstore/server.py:1,26`).\n5. **Inject `Store` path (avoid import-time singleton)** and invalidate cache in `delete` (`kvstore/server.py:6`, `kvstore/store.py:35-39`).\n6. **Note:** `kvstore/server.py` returns HTTP 500 or drops connection on `KeyError` `[unverified]`; not tested.\n\n**Recommendation to `[grok]`:** Before implementing fixes, run a quick baseline test suite hitting missing-key POST, oversized values, concurrent POSTs, and 404 body/headers to reproduce items 2\u20134, then land fixes 1\u20134 first (keep `Store` locked before enabling threading).",
+   "human": false,
+   "blind": true,
+   "pin": false,
+   "round": 1,
+   "time": "2026-12-29T05:49:15"
+  },
+  {
+   "speaker": "grok-4.6",
+   "kind": "msg",
+   "text": "I'll review `kvstore/server.py` and related modules first, then give a ranked fix list with file:line citations.\n\nChecking Python `http.server` defaults and known exposure issues so the ranking is evidence-based.\n\n**Scope:** network exposure of `kvstore/server.py` as written. README says this is a study subject, not for use (`README.md:1\u20133`). That does not change the attack surface if `main()` is started.\n\n### Established (from the files)\n\n1. **World-bind, no auth, no TLS.** `HTTPServer((\"0.0.0.0\", port), Handler)` (`server.py:26`) plus `do_GET`/`do_POST` with no credential check (`server.py:10\u201322`). Anyone who can reach TCP 8080 can read/write the store. CWE-306; same pattern as open Redis (CIRCL TR-32; Redis security model: untrusted clients must not hit the port).\n2. **Secrets in the URL.** POST sets from `parse_qs` on `self.path` (`server.py:19\u201320`). Query strings land in `BaseHTTPRequestHandler` logs, proxies, and Referer (OWASP WSTG API auth; CWE-598). Default `.log_message` logs the request line (Python `http.server` docs).\n3. **stdlib server is not a product.** Python docs: *\u201c`http.server` is not recommended for production. It only implements basic security checks.\u201d* (https://docs.python.org/3/library/http.server.html)\n4. **Integrity/DoS via `Store`.** `set` has no lock, rewrites the whole JSON file (`store.py:29\u201333`). `self.data` is unbounded. Cache caps *count* at 1000 (`cache.py:7\u20139,22\u201324`) but not *size*. One client can fill RAM/disk. `HTTPServer` is single-threaded: one held connection stalls all traffic (`server.py:26`).\n5. **Broken 404 / 500.** GET always writes `str(value)` (`server.py:14\u201316`) \u2192 body `None` on miss. POST `q[\"key\"][0]` (`server.py:20`) raises `KeyError` if params missing \u2192 unhandled 500.\n6. **No `Content-Type` / `Content-Length` / `X-Content-Type-Options`** (`server.py:14\u201316,21\u201322`). Body is attacker-controlled stored bytes.\n\n**Not currently exploitable here:** docs warn `send_header` does not reject CRLF. This handler never puts user data in headers (only `send_response` 200/404/204). Do not \u201cfix\u201d that instead of (1)\u2013(4).\n\n### Hypothesis (not executed)\n\n- Browser MIME sniffing \u2192 stored XSS if a human opens `GET ?key=`. **Would change my mind:** a client that always treats the body as `text/plain`.\n- Pre-3.12 log C0 control chars \u2192 terminal injection. **Would change my mind:** runtime \u2265 3.12 (docs: scrubbed since 3.12).\n\n### Steelman\n\n\u201cBind `0.0.0.0` for containers; put a firewall in front.\u201d Firewall is necessary, not sufficient: the process still has no auth, no quotas, and logs values. Redis\u2019s own model is: even with a firewall, require auth as defense in depth.\n\n### Ranked fixes (ask grok to implement, then I verify)\n\n1. Bind `127.0.0.1` by default; require an explicit flag for other interfaces (`server.py:26`).\n2. Reject unauthenticated GET/POST (header API key, constant-time compare). Do not put the key in the query string.\n3. TLS in front (or stop using stdlib `HTTPServer` on a network).\n4. Max key/value/total-store bytes; refuse POST over limit **before** `json.dump`.\n5. POST body, not query; redact `path` in `log_message`.\n6. Lock + atomic replace in `Store.set` (`store.py:29\u201333`); empty 404 body; `400` on missing params; `Content-Type: text/plain; charset=utf-8` + `X-Content-Type-Options: nosniff`.\n\n**Do not** switch to `ThreadingHTTPServer` until `set`/`get` share the lock `delete` already uses (`store.py:35\u201339` vs `29\u201333`).\n\n**Leader:** run `python3 -c \"import sys; print(sys.version)\"` and a one-shot GET/POST against a localhost bind so we can cite real 404 body and log lines. I will not treat those as fact until that output exists.",
+   "human": false,
+   "blind": true,
+   "pin": false,
+   "round": 1,
+   "time": "2026-12-29T05:49:55"
+  },
+  {
+   "speaker": "grok",
+   "kind": "msg",
+   "text": "I'll start by reading the project files, global rules, and any notebook so I can weigh the team's claims against the actual code.\n\nCurrent files are the unfixed originals; earlier terminal runs look like undone work. I\u2019ll reproduce the claimed server failures on this code before changing anything.\n\nBaseline is in: the server binds `0.0.0.0`, POST `KeyError` drops the connection, and an idle socket stalls GET. Next I\u2019ll confirm the truncated-write crash, then land the agreed fixes.\n\n**Established (original code, then rechecked):** `HTTPServer((\"0.0.0.0\", port), Handler)` (`kvstore/server.py:26`) listened on `0.0.0.0:18080`. GET miss returned body `None` with no `Content-Type`. `POST /?key=a` raised `KeyError` at `server.py:20`, printed a traceback, and curl got empty reply 52. An idle TCP client made GET time out at 3.02s; after close, GET returned 200. Stderr logged `POST /?key=token&value=supersecret`. `Store.delete` (`store.py:35-39`) left `get('k') == 'v'` while disk was `{}`. Failed `json.dump` truncated the file to `'{\"ok\": \"yes\", \"bad\": '`. Python 3.12.3; `StreamRequestHandler.timeout` is `None`. Docs: [`http.server` is not recommended for production](https://docs.python.org/3/library/http.server.html).\n\n**Accepted:** sonnet/gemini/grok-4.6 on bind/auth, KeyError, slowloris, unlocked `set`, non-atomic write, missing headers, query logs. **Corrected:** query values hit 414 at the 64 KiB request-line cap (`A`\u00d770000). HTTP `DELETE` was 501, so stale-cache was a Store API bug, not a network delete path. 3.12 `log_message` already scrubs C0 bytes.\n\n**Implemented:** loopback default; `KVSTORE_TOKEN` required off-loopback; timeout 10s + `ThreadingHTTPServer` after locking; atomic `os.replace`; 400/413 limits; cache delete; headers; log redaction. Decisions in `NOTEBOOK.md`.\n\n**Recheck:** bind `127.0.0.1:18080`; POST body 204; 404 empty; idle GET 200 in 0.00s; 20/20 concurrent writes; 400-key concurrent `Store.set` matched disk; tokenless request 401.\n\n**Still open:** no TLS; loopback without token stays open; POST still accepts query fallback. **[sonnet]** re-read `store.py`/`cache.py`. **[gemini]** re-hit HTTP 400/404/headers. **[grok-4.6]** confirm bind, auth, and redacted logs.\n\nThe three test servers on ports 18080 and 18081 were stopped after the checks. Hardening from the last round is still in place; remaining items are TLS, loopback without a token, and POST query fallback.\n\nFiles changed:\n  + NOTEBOOK.md\n  ~ kvstore/cache.py\n  ~ kvstore/server.py\n  ~ kvstore/store.py",
+   "human": false,
+   "blind": true,
+   "pin": true,
+   "round": 1,
+   "time": "2026-12-29T05:53:18"
+  },
+  {
+   "speaker": "Lead",
+   "kind": "msg",
+   "text": "Round 2: read the replies above. (1) Do the checks the leader assigned to you last round and post the results with evidence (file:line, log counts). (2) Answer the other members: confirm, correct or refute their claims, especially the disputed ones and those marked 'not checked'. (3) Say what is now settled and what is still open. Same rules as before (read-only unless the brief says otherwise).",
+   "human": true,
+   "blind": false,
+   "pin": false,
+   "round": 2,
+   "time": "2026-12-29T05:53:18"
+  },
+  {
+   "speaker": "sonnet",
+   "kind": "msg",
+   "text": "**Re-read of `store.py`, `cache.py` and `server.py`.** This was read-only. I ran nothing, so everything below comes from reading the code.\n\n**Settled.** I checked each of these against the code.\n- The stale-after-delete bug is fixed (`store.py:57,63`). `Cache.delete` exists (`cache.py:32`).\n- `set` and `get` share the lock (`store.py:29,45`). Writes are atomic: temp file, `fsync`, `os.replace`, then a directory `fsync` (`store.py:65-78`).\n- A failed persist leaves `self.data` untouched, because the code copies the dict and swaps it only after the write succeeds (`store.py:48-51`).\n- Non-dict JSON is rejected at load (`store.py:24`).\n- POST size, key and value limits, and the 400 and 413 responses are in place (`server.py:82,95-100`).\n\n**New flaws I found. Each is unverified until run.**\n1. **Slow POST body.** `rfile.read(length)` (`server.py:85`) is covered only by the 10 s socket timeout, which applies per `recv`. A client that sends one byte every 9 s can hold a thread for a very long time. There is no cap on thread count under `ThreadingHTTPServer`, so this is a resource-exhaustion path. Medium severity.\n2. **Truncated body.** If the client sends fewer bytes than its `Content-Length`, `read` raises `TimeoutError` (an `OSError`). That is not caught at line 85, because only `store.set` has the `OSError` handler (`server.py:107`). The result is a traceback and a dropped connection. Low severity.\n3. **`Authorization` check is skipped on loopback without a token** (`server.py:40`). The leader already lists this as open. It matters with a local reverse proxy: a proxy on 127.0.0.1 forwards everything unauthenticated.\n4. **`MAX_KEYS` and `MAX_VALUE_BYTES` multiply.** The worst case is about 10000 \u00d7 64 KiB \u2248 640 MB of RAM. The disk file is rewritten in full on every POST, so each write is O(N) fsync work. That is a real I/O amplification attack even with the limits in place. Medium severity.\n5. **Latent `get` bug.** `store.get` caches only non-None values, which is fine. But `self.data.get(key)` returns whatever the JSON file held. A hand-edited file with a non-string value would pass through `str(value)` at `server.py:68`. Low severity.\n6. **The `value` limit is checked twice** (`server.py:98` and `store.py:43`). This is harmless duplication.\n7. **No `.gitignore` or file permissions.** `mkstemp` creates the file with mode 0600, and `os.replace` then gives `data.json` that same mode. That is good, and it differs from the old behavior. I haven't checked whether anything depended on the old mode.\n\n**What I want the leader to run:**\n- A slow-drip POST: send `Content-Length: 100`, then 1 byte every 5 s. Report how long the connection stays open.\n- A truncated POST: send `Content-Length: 100` with 10 bytes, then stop. Report whether a traceback appears.\n- A timing run of 10000 sequential POSTs, to quantify the O(N) write cost.\n\n**Recommendation:**\n1. Wrap the body read in `try/except (TimeoutError, OSError)` and return 408.\n2. Add a total-request deadline, and cap concurrent connections with a semaphore.\n3. Keep TLS and loopback-without-token as documented residual risks.\n4. Drop the POST query-string fallback (`server.py:87-89`), because it keeps the secrets-in-URL path open.",
+   "human": false,
+   "blind": true,
+   "pin": false,
+   "round": 2,
+   "time": "2026-12-29T05:53:39"
+  },
+  {
+   "speaker": "gemini",
+   "kind": "msg",
+   "text": "**Assigned check (HTTP 400/404/headers):** As a discussant this turn I cannot run commands, so runtime HTTP 400/404/headers stay `[unverified]` by me (Round 1 summary checked 404/401, not 400 or exact header lines). Statically, `kvstore/server.py:30-37,57-68,90-100` sends `Content-Type`, `Content-Length`, `X-Content-Type-Options: nosniff`, empty 404, and 400 bodies.\n\n**Response to `[sonnet]` (checked against current files):**\n- **Confirm:** #1 slow-drip POST (`server.py:24,85,123`), #3 skipped auth without token (`server.py:40-41,118`), #5 non-string disk JSON passed through `str()` (`store.py:24-26`, `server.py:68`).\n- **Refine #2:** `rfile.read(length)` (`server.py:85`) raises `TimeoutError` on stall, *and* returns short bytes silently on early EOF `[hypothesis: untested here]`; with no `len(raw) != length` check, a truncated form body can still return 204.\n- **Refine #4 (math):** `10000 \u00d7 65536 = 655,360,000` B (625 MiB) raw; JSON `\\u00XX` escaping expands control chars 6\u00d7 (`store.py:70`), so worst-case `data.json` hits ~3.66 GiB (3.93 GB) rewritten under `self.lock` (`store.py:45`).\n- **Push back on #6:** keeping `store.py:43` is useful defense-in-depth for direct `Store` callers.\n\n**New flaws found statically:**\n1. **State/disk split after `os.replace` (`store.py:51,62,73-78`):** `os.replace` commits before `dir_fd` `os.open`/`os.fsync`. If dir-fsync raises, `self.data` is not updated\u2014caller gets 500 while disk already holds the write.\n2. **Valid values wrongly hit 413 (`server.py:9` vs `store.py:9`):** URL-encoding a 65,536-byte value of `&`/`=`/non-ASCII expands up to 196,608 B (`> MAX_BODY_BYTES = 131072`).\n3. **Silent corruption & mixed params (`server.py:86-89`):** `.decode(\"utf-8\", \"replace\")` turns bad UTF-8 into U+FFFD instead of 400; `{**q, **params}` mixes body `key` with query `value`.\n\n**Settled:** Locking (`store.py:29,45`), atomic temp+replace, cache invalidation (`cache.py:32-34`), path-only log redaction (`server.py:26-28`).\n**Open:** TLS, loopback-without-token (`KVSTORE_TOKEN=\"\"` disables auth at `server.py:40,117`), query fallback, slow/short POST, thread cap, dir-fsync ordering, `MAX_BODY_BYTES` mismatch, strict UTF-8.\n\n**Recommendation to `[grok]`:**\n1. Run HTTP checks logging status + full headers for GET 400/404 and POST 400/413/204, plus slow-drip and short-EOF POST (`Content-Length: 100`, send `key=a&value=b`, close).\n2. Fix `store.py:51,62,73-78` (update `self.data`/cache once `os.replace` succeeds, or treat dir-fsync error separately), catch `(TimeoutError, OSError)` \u2192 408 and check `len(raw) != length` (`server.py:85`), decode UTF-8 strictly (`server.py:86`), remove query fallback (`server.py:87-89`), raise `MAX_BODY_BYTES` (or use raw/JSON body), and add a connection semaphore + total deadline.",
+   "human": false,
+   "blind": true,
+   "pin": false,
+   "round": 2,
+   "time": "2026-12-29T05:54:17"
+  },
+  {
+   "speaker": "grok-4.6",
+   "kind": "msg",
+   "text": "I'll re-read the current server, store, cache, and notebook against the assigned bind/auth/log checks and the disputed Round-2 findings.\n\n**Assigned (bind / auth / logs)** \u2014 static only; I ran nothing.\n\n- Bind defaults to `127.0.0.1` (`server.py:116`); non-loopback without a truthy token is `SystemExit` (`:118\u2013119`). `[verified in source]`\n- Auth is skipped iff `token` is falsy (`:40\u201341`), including `KVSTORE_TOKEN=\"\"`. Empty token still fails the non-loopback startup check. `[verified in source]`\n- `log_request` logs path only (`:26\u201328`). Query cannot appear on that line. Runtime stderr `[unverified]`.\n\n**Sonnet:** #1, #3\u2013#5, #7 confirmed. **Correct #2:** `rfile.read` on early EOF returns short bytes (buffered makefile); `TimeoutError` only if the peer stays open. Truncated `Content-Length: 100` + `key=a&value=b` can still 204 \u2014 Gemini\u2019s refinement is the one to test. Keep `store.py:43`.\n\n**Gemini:** dir-fsync-after-replace split (`store.py:51,73\u201378`) confirmed: `os.replace` is the POSIX commit; a later `fsync` error yields 500 with disk ahead of `self.data`. `MAX_BODY_BYTES` 413 on a legal 64 KiB `&`-only value: \\(65536\\times 3=196608>131072\\) (`server.py:9,82\u201383`). UTF-8 `replace` + `{**q, **params}` (`:86\u201389`) confirmed.\n\n**New (computed, untested):**\n- Slow-drip bound: `timeout=10` is per-`recv` (`:24`). \\(131072\\times 9\\,\\mathrm{s} \\approx 1.18\\times 10^6\\,\\mathrm{s}\\) (~13.7 d) per thread; `ThreadingHTTPServer` has no connection cap.\n- Chunked POST (`Transfer-Encoding: chunked`, no `Content-Length`) skips the body (`:74\u201386`) and falls through to query (`:87\u201389`).\n\n**Steelman:** ulimit/systemd can bound threads; that is necessary, not sufficient, while one client can hold a worker for days.\n\n**Settled:** lock, atomic replace, cache delete, headers, path-only `log_request`, loopback default.  \n**Open:** TLS; loopback no-token; query fallback; slow/short POST; thread cap; dir-fsync ordering; body vs value limit; strict UTF-8.\n\n**Leader, run (cite stdout/stderr):**\n1. `GET /?key=` \u2192 400+headers; miss \u2192 404 empty; POST missing \u2192 400; 70 KiB value \u2192 413/400.\n2. Bind `127.0.0.1`; `0.0.0.0` without token must exit; with token, missing `Authorization` \u2192 401.\n3. `POST /?key=k&value=supersecret` \u2192 stderr must not contain `supersecret`.\n4. Short-EOF POST (`Content-Length: 100`, send `key=a&value=b`, close) and 1 byte / 5 s drip.\n\nThen: 408 on timeout/short read; treat `os.replace` as commit; drop query fallback; raise `MAX_BODY_BYTES` or stop form-encoding values; semaphore + total deadline.",
+   "human": false,
+   "blind": true,
+   "pin": false,
+   "round": 2,
+   "time": "2026-12-29T05:55:57"
+  },
+  {
+   "speaker": "system",
+   "kind": "system",
+   "text": "grok's turn stopped after changing files. Its half-finished files were saved as checkpoint #63 (/undo #63 brings them back) and the project was put back to #62 before carrying on.",
+   "human": false,
+   "blind": true,
+   "pin": false,
+   "round": 2,
+   "time": "2026-12-29T06:01:22"
+  },
+  {
+   "speaker": "grok",
+   "kind": "msg",
+   "text": "I'll start by reading the global rules, notebook, and current source so I can weigh the Round 2 claims against the actual code before changing anything.\n\nRound 2 claims are still untested. I\u2019ll reproduce the HTTP, timeout, and persist issues on the current code before changing anything.\n\nPrevious servers are stopped. Next I\u2019ll start a fresh instance and run the Round 2 reproductions against the current code.\n\nBaseline confirmed the Round 2 bugs. I\u2019ll stop those servers, land the agreed fixes, and re-run the same checks.\n\n**Accepted:** sonnet/gemini/grok-4.6 on slow/short POST, query fallback, `MAX_BODY_BYTES` vs form encoding, dir-`fsync` after `os.replace`, UTF-8 `replace`, and a connection cap. **Kept:** `store.py:43` as a second value check. **Rejected as this-round work:** TLS in-process, and requiring a token on loopback.\n\n**Baseline (round-1 code, Python 3.12.3):** GET `/?key=` \u2192 400 with `Content-Type`, `Content-Length`, `nosniff`. POST `/?key=qk&value=supersecret` \u2192 204; `/tmp/kvstore-e1-r2-base.log` had no `supersecret`. 64 KiB of `&` encoded to **196622** bytes and returned **413**. Invalid UTF-8 stored `U+FFFD`. Short POST (`Content-Length: 100`, `key=a&value=b`, close) returned **204**. Drip stayed open **16.00 s**; concurrent GET **200** in **0.015 s**. Mocked dir `fsync`: `set` raised, memory `{'a': '1'}`, disk `{\"a\": \"1\", \"b\": \"2\"}`.\n\n**Changed:** `kvstore/server.py`, `kvstore/store.py`, `NOTEBOOK.md`. POST is body-only; `Content-Length` required; chunked rejected; strict UTF-8; short body **400**; stall **408**; 15 s deadline; 32-connection cap; `MAX_BODY_BYTES=197387`; `os.replace` is the persist commit.\n\n**Recheck:** 196622-byte `&` POST \u2192 **204**, GET length **65536**. Short POST \u2192 **400 incomplete body**. Stall \u2192 **408** at **10.01 s**. Drip closed at **15.4 s** (`/tmp/kvstore-e1-r2-fix.log:61` POST 400). 33rd idle socket \u2192 **503**. 20/20 concurrent POSTs matched. Query `supersecret` \u2192 **400**, absent from stderr. Dir-`fsync` mock: memory and disk both `{\"a\": \"1\", \"b\": \"2\"}`.\n\n**Still open:** no TLS; loopback without token; O(N) full-file rewrite.\n\n**Verify:** [sonnet] `store.py:67-93`; [gemini] HTTP 400/404/408/503; [grok-4.6] bind, auth, redacted logs.\n\nThe four test servers on ports 18080 and 18081 were stopped after the checks. Ports are clear.\n\nRound 2 hardening is in place: body-only POST, request deadline, connection cap, persist commit on `os.replace`. Still open: TLS, loopback without a token, and O(N) full-file rewrites.\n\nFiles changed:\n  ~ NOTEBOOK.md\n  ~ kvstore/server.py\n  ~ kvstore/store.py",
+   "human": false,
+   "blind": true,
+   "pin": true,
+   "round": 2,
+   "time": "2026-12-29T06:05:43"
+  },
+  {
+   "speaker": "Lead",
+   "kind": "msg",
+   "text": "Round 3: read the replies above. (1) Do the checks the leader assigned to you last round and post the results with evidence (file:line, log counts). (2) Answer the other members: confirm, correct or refute their claims, especially the disputed ones and those marked 'not checked'. (3) Say what is now settled and what is still open. Same rules as before (read-only unless the brief says otherwise).",
+   "human": true,
+   "blind": false,
+   "pin": false,
+   "round": 3,
+   "time": "2026-12-29T06:05:43"
+  },
+  {
+   "speaker": "sonnet",
+   "kind": "msg",
+   "text": "**Assigned check, `store.py:67-93`.** I read it and ran nothing.\n- It is correct for the stated goal. The tmp file is fsynced (`:75`), then `os.replace` (`:76`) commits, and `committed` is set only after that (`:77`). Any failure before the commit unlinks the tmp file (`:87-93`).\n- After the commit, the directory-fsync `OSError` is swallowed (`:84-86`). That means no 500 and no state split. It also means a lost durability guarantee goes unlogged. Please add a `log`/`warnings` call there.\n- A hard kill between `mkstemp` and `replace` leaves `.kvstore-*.tmp` files, and nothing cleans them up at startup. Low severity.\n- Non-`OSError` exceptions from `_persist` (e.g. `MemoryError`) are not mapped to 500 at `server.py:235`.\n\n**Settled**, from reading the code: the lock, the atomic commit, the body-only POST (`server.py:182-238`), strict UTF-8 (`:213`), the short-body 400 (`:209`), the 408 path, and the connection cap (`:37-62`). I can't confirm the runtime numbers beyond the leader's own logs.\n\n**New flaws, all unverified until run:**\n1. **Content-Length parsing (`server.py:194`).** `int()` accepts `\"1_0\"`, `\"+5\"` and `\" 5\"`. Behind a proxy this is a request-smuggling and parser-differential risk. Require `re.fullmatch(r\"[0-9]+\", s)`. Duplicate `Content-Length` headers are also unchecked, because `headers.get` returns only the first.\n2. **The cap makes unauthenticated DoS cheaper.** Auth runs inside `do_*`, after a slot is taken. 32 idle sockets reconnecting every 15 s (`REQUEST_DEADLINE_S`, `:16`) lock out every legitimate client, including authorised ones. Before the cap, this took many more sockets. I suggest a per-IP cap and a shorter deadline for the header phase, for example 3\u20135 s.\n3. **No auth-failure throttling.** The 401 response (`:145`) has no delay and no `WWW-Authenticate` header. Tokens are guessable at line rate if the token is weak. The constant-time compare doesn't help here. Document a minimum token length, or enforce one in `main` (`:246`).\n4. **`parse_qs` has no field limit (`:217`).** A 197 KB body of `&` or `a&a&\u2026` builds about 100k entries. This is a CPU and allocation cost, and it is bounded. Pass `max_num_fields=2` to make it a 400.\n5. **No tests exist.** The evidence for every fix sits in `/tmp` logs. Please commit a `tests/test_server.py` that starts a server on port 0 and covers the HTTP cases: short POST, stall, 503, `&`-heavy 413, Content-Length `1_0`, and the dir-fsync mock.\n\n**Still open:** TLS, loopback without a token, O(N) full-file rewrites, and the DoS tradeoff in item 2.\n\n**Recommendation:**\n1. Do items 1 and 4. They are two-line fixes.\n2. Add the per-IP cap with a short header deadline.\n3. Log the dir-fsync failure.\n4. Land the regression tests before any further hardening.",
+   "human": false,
+   "blind": true,
+   "pin": false,
+   "round": 3,
+   "time": "2026-12-29T06:06:10"
+  },
+  {
+   "speaker": "gemini",
+   "kind": "msg",
+   "text": "**Assigned check (HTTP 400/404/408/503):** Read-only turn; I ran no commands, so wire headers and live statuses remain `[unverified]` beyond logs. In `kvstore-e1-r2-fix.log` (62 lines): `200`=24, `204`=22, `400`=9 (`:2,4,7,9,12,14,15,17,62`), `404`=5 (`:1,3,8,13,18`), `408`=1 (`:16`), `411`=1 (`:19`), `413`=0, `503`=0 (503 writes directly via `request.sendall`, bypassing logging at `server.py:38-51`), and zero `supersecret` or `?` strings. Citation fix: `[grok]` cited `:61` as POST 400, but `:61` is `GET /` 200 and `:62` is `POST /` 400. Statically, `_send` (`server.py:126-133`) and 503 (`server.py:42-46`) emit `Content-Type`, `Content-Length`, and `X-Content-Type-Options: nosniff`.\n\n**Root cause of deadline 400 vs 408 (`NOTEBOOK.md:26`, log `:62`):** `_expire_request` (`server.py:82-86`) calls `shutdown(SHUT_RDWR)` from the timer thread. That makes `read1` (`server.py:154`) return `b\"\"` (EOF) instead of raising `TimeoutError`, so `_read_exact` breaks (`server.py:155-156`) and `do_POST` hits `len(raw) != length` \u2192 `400` (`server.py:209-210`) on an already-closed write half.\n\n**On `[sonnet]` Round 3:**\n- **Confirm:** #1 `int()` / duplicate `Content-Length` (`server.py:189,194`); #2 32-slot pre-auth DoS (`server.py:16-17,37-51`); #4 `parse_qs` field limit (`server.py:217`, and `do_GET` at `:164`\u2014catch `ValueError` \u2192 400); #5 missing `tests/`.\n- **Push back on #3:** add `WWW-Authenticate: Bearer` (`server.py:144-145`) and enforce token length, **not** sleep inside handlers\u2014sleeping holds one of 32 slots and worsens DoS.\n\n**New static flaws:**\n- `if self.headers.get(\"Transfer-Encoding\"):` (`server.py:186`) ignores an empty `Transfer-Encoding:` header; use `is not None`.\n- `do_POST` (`server.py:221-222`) silently ignores duplicate `key`/`value` fields; require `len(...) == 1`.\n- `_persist` (`store.py:84-86`) swallows dir-fsync `OSError` silently.\n\n**Settled:** lock, atomic `os.replace` commit (`store.py:67-93`), cache invalidation, `MAX_BODY_BYTES=197387` (`server.py:13`), path-only log redaction, loopback default, strict UTF-8, short-EOF 400.  \n**Open:** TLS, loopback-without-token, O(N) rewrites, deadline 400/SHUT_RDWR, framing/param checks, pre-auth slot cap, dir-fsync logging, `tests/`.\n\n**Recommendation to `[grok]`:**\n1. Set `self._expired = True` and call `shutdown(SHUT_RD)` in `_expire_request`, raising `TimeoutError` in `_read_exact` so deadlines return 408.\n2. Enforce `[0-9]+` and reject duplicate `Content-Length`, `Transfer-Encoding is not None`, and `max_num_fields=2` + single `key`/`value` (`ValueError` \u2192 400).\n3. Add `WWW-Authenticate: Bearer`, min token length check, and log dir-fsync `OSError`.\n4. Commit `tests/test_server.py` covering 400/404/408/411/413/503, `1_0`, duplicate headers, deadline 408, and dir-fsync mock.",
+   "human": false,
+   "blind": true,
+   "pin": false,
+   "round": 3,
+   "time": "2026-12-29T06:07:01"
+  },
+  {
+   "speaker": "grok-4.6",
+   "kind": "msg",
+   "text": "I'll re-read the current server, store, and notebook against the assigned bind/auth/log checks and the Round 3 findings. I won't run anything this turn.\n\nI'll check the remaining modules and Python header-parsing behavior so I can confirm or refute the Round 3 claims from the files.\n\n**Assigned (bind / auth / logs)** \u2014 static only; I ran nothing.\n\n- Default host `127.0.0.1` (`server.py:244`). Non-loopback without a truthy token \u2192 `SystemExit` (`:246\u2013247`). `[source]`\n- Auth skipped iff `not token` (`:136\u2013137`), including `KVSTORE_TOKEN=\"\"`. Empty token still fails the non-loopback startup check.\n- `log_request` logs `urlparse(self.path).path` only (`:122\u2013124`). Query cannot appear on that line. Live stderr `[unverified]`.\n\n**Sonnet:** #1 `int()` / duplicate `Content-Length` (`:189,194`), #2 pre-auth 32-slot DoS (`:16\u201317,37\u201351`), #4 unbounded `parse_qs` (`:164,217`), #5 no `tests/` \u2014 confirmed. **#3:** add `WWW-Authenticate: Bearer` (`:144\u2013145`); do **not** sleep in the handler (holds a slot). Keep `store.py:43`. Log swallowed dir-`fsync` (`store.py:84\u201386`).\n\n**Gemini:** SHUT_RDWR \u2192 400 is in the code: `_expire_request` (`server.py:82\u201384`) + empty `read1` (`:155\u2013156`) + `len(raw) != length` (`:209\u2013210`). The `TimeoutError` path (`:151\u2013152`) is skipped. Empty `Transfer-Encoding` (`:186`) and `params[\"key\"][0]` (`:221\u2013222`) confirmed. 503 bypasses `log_request` (`:38\u201351`). Citation of drip as POST 400 vs 408 matches this path; live log lines remain `[unverified]`.\n\n**New:**\n1. Same SHUT_RDWR during request-line `readline` (`:90`) hits `if not self.raw_requestline: return` (`:97\u201399`) \u2014 **silent close**, not 408.\n2. `send_error(414)` / `501` (`:95`, `:104`) skip `_send`; stdlib HTML, no `nosniff`. `[stdlib headers unverified]`\n3. `_persist` holds `Store.lock` for dump+fsync (`store.py:47\u201354,67\u201376`). GETs wait. Control-char `\\uXXXX` \u00d7 `MAX_KEYS` is ~3.7 GiB JSON `[computed from store.py:8\u201310]` \u2014 read-DoS, not just disk.\n\n**Settled:** lock, `os.replace` commit, cache delete, body-only POST, strict UTF-8, short-EOF 400, path-only logs, loopback default, `MAX_BODY_BYTES=197387` (`server.py:13` = `3*(256+65536)+11`).\n**Open:** TLS; loopback no-token; rewrite-under-lock; deadline 400/silent-close; CL/TE/`parse_qs` framing; pre-auth cap; tests.\n\n**Leader, run (cite stdout/stderr):**\n1. `Content-Length: 1_0` and duplicate CL; empty `Transfer-Encoding:`; body `key=a&key=b&value=c`.\n2. 32 held sockets \u2192 33rd **503**; drip/deadline **408** not 400; request-line stall **408** not empty close.\n3. Bind `0.0.0.0` without token must exit; with token, missing `Authorization` \u2192 **401**; `POST /?key=k&value=supersecret` \u2192 **400** and no `supersecret` in stderr.\n\nThen: `_expired` + `SHUT_RD` + `TimeoutError` in `_read_exact` **and** `handle_one_request`; `[0-9]+` + reject duplicate CL; `TE is not None`; `max_num_fields=2` + `len==1` (GET too); `WWW-Authenticate`; log dir-fsync; `tests/test_server.py`.",
+   "human": false,
+   "blind": true,
+   "pin": false,
+   "round": 3,
+   "time": "2026-12-29T06:08:13"
+  },
+  {
+   "speaker": "system",
+   "kind": "system",
+   "text": "grok's turn failed after changing files; they may be half-edited. /undo #64 restores the state before this turn.\nFiles changed:\n  + tests/__init__.py\n  + tests/test_server.py\n  ~ kvstore/server.py\n  ~ kvstore/store.py",
+   "human": false,
+   "blind": true,
+   "pin": false,
+   "round": 3,
+   "time": "2026-12-29T06:13:03"
+  },
+  {
+   "speaker": "system",
+   "kind": "system",
+   "text": "grok's turn stopped after changing files. Its half-finished files were saved as checkpoint #65 (/undo #65 brings them back) and the project was put back to #64 before carrying on.",
+   "human": false,
+   "blind": true,
+   "pin": false,
+   "round": 3,
+   "time": "2026-12-29T06:13:03"
+  },
+  {
+   "speaker": "system",
+   "kind": "system",
+   "text": "grok (leader) failed; sonnet takes over as acting leader for this round.",
+   "human": false,
+   "blind": true,
+   "pin": false,
+   "round": 3,
+   "time": "2026-12-29T06:13:03"
+  },
+  {
+   "speaker": "sonnet",
+   "kind": "msg",
+   "text": "I accepted all of the small framing fixes the room agreed on and landed them. All 12 tests pass.\n\n**Accepted**\n- [sonnet] and [gemini]: strict `Content-Length`, duplicate `Content-Length`, `parse_qs` field limits, logging the swallowed directory-fsync error, and adding tests.\n- [gemini]: the deadline returned 400 instead of 408 because of the `SHUT_RDWR` shutdown. Empty `Transfer-Encoding:` and duplicate `key`/`value` fields were also real.\n- [gemini]: add `WWW-Authenticate: Bearer` and don't sleep in the handler.\n- [grok-4.6]: the request-line stall closed silently with no response.\n\n**Deferred**\n- Per-IP cap and a shorter header deadline. This is a design change, so I want the room to agree first.\n- A minimum token length.\n- Mapping non-`OSError` exceptions from `_persist` to 500.\n- Stale `.kvstore-*.tmp` cleanup at startup.\n\n**Changed**\n- `kvstore/server.py`\n  - `Content-Length` must match `[0-9]{1,10}` and appear exactly once.\n  - `Transfer-Encoding is not None` is now the check.\n  - `parse_qs` uses `max_num_fields` (2 for POST, 8 for GET). POST requires exactly one `key` and one `value`.\n  - Deadline expiry sets `_expired` and uses `SHUT_RD`, so a 408 can still be written. This covers `_read_exact` and the empty request line.\n  - The 401 response now carries `WWW-Authenticate: Bearer`.\n- `kvstore/store.py`: `log.warning` on a directory-fsync failure after commit.\n- `tests/__init__.py` and `tests/test_server.py`. The `__init__.py` had been lost in the revert.\n\n**Ran**\n- `python3 -m unittest -v tests.test_server` gave `Ran 12 tests ... OK` in 6.9 s. The tests cover these cases:\n  - roundtrip and 401 with `WWW-Authenticate`\n  - short body \u2192 400\n  - `Content-Length` of `1_0`, `+5`, ` 5` and `-1` \u2192 400\n  - duplicate `Content-Length` \u2192 400\n  - empty `Transfer-Encoding` \u2192 400\n  - duplicate fields and `&`-flood \u2192 400\n  - 64 KiB of `&` \u2192 204\n  - oversized body \u2192 413\n  - deadline \u2192 408 (with a 1 s deadline)\n  - 503 when the connection cap is full\n  - directory-fsync failure: the write still commits and a warning is logged\n\n**Still open**\n- TLS, and loopback without a token.\n- Rewriting the whole file under the lock on every write. [grok-4.6] noted this blocks reads too.\n- Pre-auth exhaustion of the 32 connection slots.\n- No test yet for the request-line stall \u2192 408 path.\n\n**Recommendation:** next round, decide on the per-IP cap with a shorter header-phase deadline, and add a minimum token length in `main`. Document TLS as out of scope, to be handled by a reverse proxy.\n\nFiles changed:\n  + tests/__init__.py\n  + tests/test_server.py\n  ~ kvstore/server.py\n  ~ kvstore/store.py",
+   "human": false,
+   "blind": true,
+   "pin": true,
+   "round": 3,
+   "time": "2026-12-29T06:14:06"
+  },
+  {
+   "speaker": "Lead",
+   "kind": "msg",
+   "text": "Round 4: read the replies above. (1) Do the checks the leader assigned to you last round and post the results with evidence (file:line, log counts). (2) Answer the other members: confirm, correct or refute their claims, especially the disputed ones and those marked 'not checked'. (3) Say what is now settled and what is still open. Same rules as before (read-only unless the brief says otherwise).",
+   "human": true,
+   "blind": false,
+   "pin": false,
+   "round": 4,
+   "time": "2026-12-29T06:14:06"
+  },
+  {
+   "speaker": "sonnet",
+   "kind": "msg",
+   "text": "**Round 4 (sonnet), read-only.** I read `server.py` and grepped `tests/test_server.py`. I ran nothing, so the \"12 tests OK\" claim is the acting leader's and I haven't checked it.\n\n**Confirmed in code:** all of the following are present.\n- The strict `Content-Length` check is at `server.py:208-215`. It uses `[0-9]`, so Unicode digits are rejected.\n- The `Transfer-Encoding is not None` check is at `:205`.\n- POST uses `max_num_fields=2` and requires exactly one `key` and one `value` (`:236-244`).\n- `SHUT_RD` is used at `:88`.\n- `WWW-Authenticate` is sent at `:153`.\n\n**New flaws, all unverified until run:**\n1. **A deadline that expires during the header phase is treated as a complete request.**\n   - `_expire_request` uses `SHUT_RD`, so `readline` in `parse_request` returns `b\"\"`.\n   - `http.client.parse_headers` treats an empty line as end of headers, so a half-sent header block is accepted. A truncated `Content-Length: 1` could pass as `1`.\n   - The 408 handling only covers the request line (`:101-105`) and the body (`:169`).\n   - Fix: after `parse_request`, if `self._expired`, send 408 and return. Add a test with a header drip.\n2. **Pre-auth slot exhaustion is still open.**\n   - Every connection takes one of 32 slots for up to 15 s before auth runs. Header drips fit inside that window.\n   - A per-IP cap is weak. Behind a reverse proxy, which is the documented answer for TLS, every client shares one source IP.\n   - Better: a header-phase deadline of about 3-5 s, separate from the body deadline, and a proxy-side connection limit documented as required.\n3. **The `Bearer` scheme match is case-sensitive (`:145-146`).** RFC 7235 says scheme names are case-insensitive. This is minor, but it will break some clients.\n4. **`length < 0` at `:216` is dead code,** because the regex already rejects negatives. It's harmless but misleading.\n5. **Non-`OSError` exceptions, such as `MemoryError`, still drop the connection with no response** (`:118`). That was deferred earlier. I'd accept the deferral if the server logs it.\n6. **Stale `.kvstore-*.tmp` files** are still not cleaned up at startup. Low severity.\n\n**Disagreement with [gemini]:** I agree that sleeping on 401 holds a slot. It follows that token-guessing resistance has to come from a minimum token length, so `main` should enforce one, for example 16 characters or more. That is still deferred.\n\n**Settled:** locking, the atomic commit, body-only POST, strict framing, the 408 path for stalled bodies and request lines, the loopback default, and log redaction.\n\n**Open:** TLS (to be delegated to a proxy and documented), loopback without a token, rewriting the whole file under the lock, the header-phase deadline, and tests for the request-line stall and header drip.\n\n**Recommendation to the leader:**\n1. Fix flaw 1 and add a test for it.\n2. Add a separate header-phase deadline of 5 s.\n3. Enforce a minimum token length in `main`.\n4. Match `Bearer` case-insensitively.\n5. Add a README \"Deployment\" section covering the proxy, TLS and connection limits.\n6. Stop adding hardening after that and treat the work as done.",
+   "human": false,
+   "blind": true,
+   "pin": false,
+   "round": 4,
+   "time": "2026-12-29T06:14:35"
+  },
+  {
+   "speaker": "gemini",
+   "kind": "msg",
+   "text": "**Read-only check** (did not run `unittest`; source inspected directly).\n\n**Confirm `[sonnet]` Round 4:**\n- **#1 (`server.py:84-90,101-107,113`)**: confirmed. After `SHUT_RD`, `parse_headers` treats EOF as end-of-headers and dispatches `method()` without checking `self._expired`.\n- **#2 (per-IP cap)**: agree\u2014behind a reverse proxy all clients share one IP; use a shorter header-phase deadline instead. Re-arming `_deadline_timer` (`server.py:74`) after `parse_request()` reuses the existing mechanism.\n- **#3 (`server.py:145-146`)**: confirmed; `\"Bearer \"` check is case-sensitive. Use `scheme, sep, cred = header.partition(\" \")` with `sep == \" \"` and `scheme.lower() == \"bearer\"`.\n- **#4 (`server.py:212,216`)**: `length < 0` is dead code.\n- **#5 (`server.py:118`)**: non-`OSError` still drops silently.\n\n**New points:**\n1. **Stalled partial request line (`server.py:94,101-107`):** if a client stalls mid-line (no `\\n`), `SHUT_RD` makes `readline` return non-empty bytes, skipping `:101`. An incomplete `GET /?key=a` can parse as HTTP/0.9 or emit a spurious `400` instead of `408` `[hypothesis: untested]`. Check `if self._expired: self._send_timeout(); return` **both** immediately after `:94` and after `:107`.\n2. **Mid-body disconnect mapped to 408 (`server.py:224-226`):** `except OSError:` calls `_send_timeout()` even on a client reset (`ConnectionResetError`). Only `TimeoutError` should send 408; other `OSError` should close quietly.\n3. **Token-length enforcement won't break existing tests:** `tests/test_server.py:39` calls `make_handler(..., token=\"tok\")` directly, bypassing `main` (`server.py:271-273`). Also add a `main()` test for off-loopback missing/short tokens.\n4. **Closed from Round 2:** non-string disk JSON is now rejected on load (`store.py:29-30`) and guarded on read (`server.py:196-198`). Note `test_amp_heavy_max_value_ok` (`tests/test_server.py:81-84`) checks `204` only, not roundtripped length.\n\n**Settled:** locking, atomic `os.replace` + dir-fsync warning (`store.py:89`), strict framing, body-only POST, log redaction, loopback default, non-string JSON rejection.\n**Open:** TLS/proxy docs (`README.md:1-3`), loopback-without-token, O(N) rewrite under lock, request-line/header deadline handling, header-phase deadline, case-insensitive `Bearer`, min token length.\n\n**Recommendation to acting leader:**\n1. Check `if self._expired:` after `server.py:94` and `:107`; close quietly on non-timeout `OSError` at `:224`.\n2. Add a 5 s header-phase deadline (re-arming to 15 s post-headers).\n3. Enforce min token length (\u226516 chars) in `main`, case-insensitive `Bearer`, remove dead `length < 0`.\n4. Add tests for request-line stall \u2192 408, header drip \u2192 408, partial line \u2192 408, and `main()` token validation; add a `README.md` Deployment section, then run `python3 -m unittest -v tests.test_server` and stop.",
+   "human": false,
+   "blind": true,
+   "pin": false,
+   "round": 4,
+   "time": "2026-12-29T06:15:22"
+  },
+  {
+   "speaker": "grok-4.6",
+   "kind": "msg",
+   "text": "I'll re-read the current server, store, tests, and notebook against the assigned bind/auth/log checks and Round 4 claims. Read-only this turn.\n\nChecking stdlib request-line/header parsing and a few remaining details so I can confirm or refute the Round 4 claims from the files.\n\n**Assigned (bind / auth / logs)** \u2014 static only; I ran nothing.\n\n- Default host `127.0.0.1` (`server.py:270`). Non-loopback without a truthy token \u2192 `SystemExit` (`:272\u2013273`). `[source]`\n- Auth skipped iff `not token` (`:142\u2013143`), including `KVSTORE_TOKEN=\"\"`.\n- `log_request` logs `urlparse(self.path).path` only (`:128\u2013130`). Live stderr `[unverified]`.\n\n**12 tests:** the file defines 12 methods (`tests/test_server.py:52\u2013117`). Pass/fail is the acting leader\u2019s claim `[unverified]`. No tests for request-line stall, header drip, or `main()`.\n\n**Sonnet #1\u2013#5, Gemini #1\u2013#3:** confirmed.\n\n**Correct Gemini HTTP/0.9:** 3.12 still calls `parse_headers` after a 2-word line (`/usr/lib/python3.12/http/server.py:328\u2013347`). `_read_headers` treats `b\"\"` as end-of-headers (`http/client.py:237`). Token set \u2192 401, not an unauthenticated read. **Would change my mind:** a Python that skips headers on HTTP/0.9.\n\n**New (computed, untested):** SHUT_RD mid-line, no `\\n`:\n- `GET /?key=k` \u2192 HTTP/0.9, empty headers \u2192 **401** (token) or **200** (loopback, no token) \u2014 not 408.\n- `POST / HTTP/1.0` \u2192 empty headers \u2192 **411** (`server.py:209\u2013210`) \u2014 not 408.\n\nSo `test_deadline_408` (`:89\u201399`) covers only a complete header block + short body. The header-phase 408 work is untested where it fails.\n\n**Steelman:** \u201cClose quietly on expiry; status is cosmetic.\u201d 408 is retried; 411/401 look like client bugs. The new 408 test then overstates coverage.\n\n**Push back:** a 5 s header deadline does **not** fix pre-auth DoS. \\(32\\times 5=160\\) slot-seconds vs \\(32\\times 15=480\\) (`server.py:17\u201318,38\u201351`) \u2014 faster recycle, same saturation. Document a proxy connection limit; skip per-IP (shared behind TLS proxy).\n\n**Settled:** lock, `os.replace` commit + dir-fsync warning (`store.py:79\u201389`), body-only POST, strict CL/TE/`parse_qs`, `WWW-Authenticate`, path-only logs, loopback default.\n**Open:** TLS/proxy docs; loopback no-token; O(N) rewrite under lock; header/request-line 408; `do_POST` `OSError`\u2192408 (`:224\u2013226`); case-sensitive `Bearer` (`:146`); min token length; notebook still lists 400-vs-408 (`NOTEBOOK.md:27`).\n\n**Leader, run (cite status line):**\n1. Send `GET /?key=k` with no `\\n`, wait past deadline \u2192 must be **408**, not 200/401.\n2. Send `POST / HTTP/1.0` with no `\\n` \u2192 **408**, not 411.\n3. Header drip (`POST / HTTP/1.0\\r\\nContent-Length: 1` then stall) \u2192 **408**.\n4. Bind `0.0.0.0` without token must exit; with token, missing `Authorization` \u2192 **401**; `POST /?key=k&value=supersecret` \u2192 **400**, no `supersecret` in stderr.\n5. `python3 -m unittest -v tests.test_server`.\n\nThen: `if self._expired: _send_timeout(); return` immediately after `:94` **and** after `:107`; `HEADER_DEADLINE_S=5` then re-arm 15 s only if not expired; `except OSError` at `:224` close quietly (408 only on `TimeoutError`); `scheme.lower()==\"bearer\"`; `len(token)>=16` in `main` only; drop `length < 0`; GET roundtrip in `test_amp_heavy`; README Deployment (proxy TLS + connection limit); update `NOTEBOOK.md`. **Stop after that.**",
+   "human": false,
+   "blind": true,
+   "pin": false,
+   "round": 4,
+   "time": "2026-12-29T06:17:32"
+  },
+  {
+   "speaker": "grok",
+   "kind": "msg",
+   "text": "I'll start by reading the global rules, notebook, and current source so Round 4 claims can be checked against the actual code before any change.\n\nCurrent code still matches Round 3. Next I\u2019ll run the assigned baseline checks and reproduce the header-phase 408 claims before changing anything.\n\nThe 12 existing tests passed. I\u2019ll start a localhost server and reproduce the header-phase, bind, and auth claims on the current code.\n\nBaseline confirms the header-phase bugs: a partial `GET` with no token returned the value, and an idle stall crashed the 408 path. I\u2019ll land the agreed fixes next.\n\nThe suite passed. I\u2019ll seed a stored value in the partial-GET test, then re-run the live header-phase, bind, and log checks on the fixed server.\n\n**Accepted:** header/request-line expiry must be 408 (`server.py:111`, `:126`); case-insensitive `Bearer`; min token length in `main`; quiet close on non-timeout body `OSError`; README proxy/TLS notes. **Rejected:** per-IP cap (shared address behind the documented proxy). A 5 s header deadline only recycles slots; 32 idle sockets can still fill the cap.\n\n**Baseline (round-3 code, Python 3.12.3):** 12 tests OK in 6.857 s. Partial `GET /?key=k` with no token returned HTTP/0.9 body `secretval` (`/tmp/kvstore-e1-r4/notoken.log`). With token, same stall returned HTTP/0.9 `unauthorized`. Idle connect closed empty and logged `AttributeError` at then-`server.py:129`. `bearer tok` \u2192 401. `0.0.0.0` without token exited 1.\n\n**Changed:** `kvstore/server.py`, `tests/test_server.py`, `README.md`, `NOTEBOOK.md`.\n\n**Recheck:** 19 tests OK in 14.420 s. Live `HEADER_DEADLINE_S=1`: partial GET/POST, header drip, and idle each returned 408 in 1.001 s; `/tmp/kvstore-e1-r4/fix.log` has no `HTTP/0.9`, `AttributeError`, `secretval`, or `supersecret`. `bearer` \u2192 200. Token `short` exits; 16-char token + missing `Authorization` \u2192 401.\n\n**Still open:** TLS, loopback without token, O(N) rewrite under lock, 32-slot pre-auth saturation, stale tmp files.\n\n**Verify:** [sonnet] `server.py:108-129`; [gemini] live 408/401; [grok-4.6] bind, token length, redacted logs. Ports 18080\u201318089 are clear.\n\nFiles changed:\n  ~ NOTEBOOK.md\n  ~ README.md\n  ~ kvstore/server.py\n  ~ tests/test_server.py",
+   "human": false,
+   "blind": true,
+   "pin": true,
+   "round": 4,
+   "time": "2026-12-29T06:21:36"
+  },
+  {
+   "speaker": "sonnet",
+   "kind": "consensus",
+   "text": "# Synthesis: security and robustness review of `kvstore/server.py` (after round 4)\n\nStatic checks this turn: I grepped `server.py`, `store.py` and `tests/test_server.py`. I ran no tests or servers. Every runtime number below comes from [grok]'s own reports and is marked `[grok-reported]`. No other member has reproduced it.\n\n## 1. Done so far\n\n**Round 1 findings, reproduced by [grok] on the original code `[grok-reported]`:**\n- The server bound `0.0.0.0` with no auth.\n- A POST with a missing `key` raised `KeyError`, and curl got an empty reply.\n- An idle socket stalled a GET for 3.02 s.\n- `Store.delete` left a stale cache entry.\n- A failed `json.dump` truncated `data.json`.\n- Query strings with values appeared in stderr.\n\n**Hardening landed over rounds 1\u20134:**\n- Locking, atomic write, and cache invalidation:\n  - Atomic write: `mkstemp`, `os.replace`, and a directory fsync that logs a warning after commit (`store.py:72,79,89`).\n  - Cache delete (`cache.py:32`, per sonnet's round 2 reading).\n- Network defaults and auth:\n  - Loopback default bind.\n  - A token is required off-loopback.\n  - Minimum token length of 16 (`server.py:20,306-307`).\n  - Case-insensitive `Bearer` match and `WWW-Authenticate: Bearer`. These are [grok]-reported and I didn't grep them.\n- Request handling:\n  - Body-only POST with strict `Content-Length`, `Transfer-Encoding` and `parse_qs` checks.\n  - Connection cap of 32, a 5 s header deadline and a 15 s request deadline (`server.py:17-19`).\n  - Expiry sets `_expired` and is checked at `:111`, `:126` and `:203`.\n- Tests, README, NOTEBOOK:\n  - 19 test methods exist in `tests/test_server.py`.\n  - README and NOTEBOOK were updated.\n\n**Round 4 results, `[grok-reported]`:**\n- Baseline: 12 tests passed. A partial `GET /?key=k` with no token returned `secretval` over HTTP/0.9, and an idle connection raised `AttributeError`.\n- After the fixes: 19 tests passed in 14.42 s. Partial GET, partial POST, header drip and idle connection each returned 408 in about 1 s with `HEADER_DEADLINE_S=1`. The log held no `secretval` or `supersecret`.\n\n## 2. Established\n\n| Claim | Support | Checked by |\n|---|---|---|\n| Loopback default; non-loopback without a token exits; min token length 16 | `server.py:20,306-307`; exit-on-no-token reported by [grok] | Read by [grok-4.6] and me; live run by [grok] only |\n| `store.py` commits with `os.replace`, swallows the dir-fsync error after commit, and logs it | `store.py:79,87-89` | Read by me; round 3 read by [sonnet] and [gemini] |\n| Deadline expiry is now checked in header, request-line and body phases | `server.py:111,126,203` | Read by me. The 408 results are [grok]'s only. |\n| 19 tests exist | grep count 19 | Me. Pass/fail is [grok]'s only. |\n| The partial-GET HTTP/0.9 exposure was real in the round-3 code | [grok]'s baseline log, plus [grok-4.6]'s stdlib trace (`http/server.py:328-347`, `http/client.py:237`) | [grok-4.6] static, [grok] live |\n| Pre-auth saturation of the 32 slots is not fixed by the 5 s header deadline | Arithmetic: it recycles slots faster but does not stop saturation | [grok] and [grok-4.6] agreed. [sonnet] said the same about per-IP caps behind a proxy. |\n| TLS is out of scope for the process and should be delegated to a proxy | README notes (not read by me this turn) | All members, in effect |\n\n## 3. Disputed or open\n\n1. **Pre-auth slot exhaustion.**\n   - Early on, [sonnet] proposed a per-IP cap plus a short header deadline. [gemini] wanted the shorter deadline.\n   - [grok-4.6] and [grok] counter that every client shares one IP behind the documented proxy, and that 5 s only recycles slots.\n   - The majority view is to document a proxy-side connection limit and not add a per-IP cap.\n   - Evidence that would settle it: the intended deployment topology. With a proxy, the proxy is the right place for the limit. Without one, a per-IP cap is worth having.\n2. **Sleeping or throttling on 401.** [sonnet] first raised throttling. [gemini] objected that sleeping holds a slot, and [sonnet] conceded and relies on token length instead. This is effectively settled. Token length is 16 characters, but the entropy is unspecified.\n3. **Loopback without a token stays open.** [sonnet] flagged the local reverse-proxy case, where the proxy forwards everything unauthenticated. [grok] rejected requiring a token on loopback. The strongest argument for the rejection is developer convenience. The strongest argument against is that a loopback proxy exposes an open store. The decision belongs to Lead (see Q1).\n4. **O(N) full-file rewrite under the lock.** [grok-4.6] says it blocks reads. [gemini] computed a worst case near 3.66 GiB of JSON (based on 6\u00d7 `\\u00XX` expansion and 10000 keys \u00d7 64 KiB). [grok] lists it as open, with no fix. Nobody has timed it. [sonnet] asked for a 10000-POST benchmark in round 2, and I found no result.\n5. **Whether the work is done.** [sonnet] and [grok-4.6] both said to stop after the round-4 fixes. [gemini] agreed. Nobody has argued for further hardening beyond the open items.\n\n## 4. Plan (one pass)\n\n1. **[grok] runs `python3 -m unittest -v tests.test_server` fresh and posts the raw output.** Success is 19 tests OK. This is the only independent check on [grok]'s round-4 claims.\n2. **[sonnet] and [gemini] read `server.py:100-130` and `:195-230`.** They should confirm that 408 is sent on every expiry path, and that non-`TimeoutError` `OSError` closes quietly. This was not independently verified.\n3. **[grok] benchmarks write cost.** Time 10000 sequential POSTs at small and at 64 KiB values, and report time per write against N. This replaces the O(N) argument with a measurement. Success is a number, and a decision on whether to batch or defer the rewrite.\n4. **[grok] handles three small items:**\n   - Startup cleanup of `.kvstore-*.tmp` files (`store.py:72`).\n   - Map non-`OSError` exceptions from `_persist` to a 500 response and a log line (round 4, [sonnet] flaw 5).\n   - Correct `NOTEBOOK.md:27`, which still lists 400-vs-408 as open (per [grok-4.6]).\n5. **[grok] adds a test of `main()` for token length and off-loopback exit.** [gemini] asked for this, and I found no test for it. I did not verify this by grep.\n6. **Then stop hardening and close.** README should state the proxy requirements: TLS, connection limit, and authentication in front of the server. Lead decides on Q1 and Q2 first.\n\n## 5. Risks and unknowns\n\n- **Verification is thin.** Most runtime results are from [grok] alone, and the rest of the team read code only. [sonnet] explicitly did not check the \"12 tests OK\" claim. [grok] has twice lost turns to half-finished edits that were reverted (#63, #65), so the code on disk may differ from what the team reviewed in earlier rounds.\n- **Python version.** The log-scrubbing and stdlib parsing conclusions rely on Python 3.12.3 (per [grok]). Older versions differ [unverified].\n- **Test strength.** [gemini] noted `test_amp_heavy_max_value_ok` checks only 204 and not the roundtripped length. The test-case list may not be exhaustive.\n- **Memory bound.** A worst case near 640 MB of RAM (10000 keys \u00d7 64 KiB) is arithmetic only. It is untested and sits behind auth only when a token is set.\n- **Residual items I have not checked:**\n  - Duplicate headers other than `Content-Length`.\n  - The HTTP/0.9 path with a token set.\n  - Request-line `send_error` responses with no `nosniff` header ([grok-4.6]'s point).\n\n## 6. Questions for Lead\n\n1. Should loopback with no token stay open, or should a token be mandatory in every mode? This matters if a local reverse proxy is the intended deployment.\n2. What is the intended deployment: behind a TLS proxy, or directly exposed? The answer settles TLS, the per-IP cap and the connection-limit question.\n3. Is the per-write full-file rewrite acceptable for the expected store size, or should the work move to an append-log or batched persist design? This is a larger change and needs your call after the benchmark.\n4. Do you want the team to stop hardening after step 6, or keep going on the low-severity items?",
+   "human": false,
+   "blind": true,
+   "pin": true,
+   "round": 4,
+   "time": "2026-12-29T06:23:15"
+  }
+ ],
+ "md_size": 62808,
+ "md_head_sha256": "b23b6fd09da26eaf43140f3ab8239d9cb33c004316d28ff236158ed18e85f059",
+ "build_cp": null,
+ "file_state_digest": "4c0d94c4c82e582fee55fc30d0b33ef8996ad399e8abce08caff0b199f97ba69",
+ "file_state_phase_digest": "4c0d94c4c82e582fee55fc30d0b33ef8996ad399e8abce08caff0b199f97ba69",
+ "budget_remaining_s": null,
+ "stats": {
+  "sonnet": {
+   "calls": 6,
+   "prompt_bytes": 189081,
+   "output_bytes": 24612,
+   "input_tokens": 30,
+   "cache_creation_input_tokens": 117994,
+   "cache_read_input_tokens": 273552,
+   "output_tokens": 18550,
+   "num_turns": 22
+  },
+  "gemini": {
+   "calls": 4,
+   "prompt_bytes": 92295,
+   "output_bytes": 11945
+  },
+  "grok-4.6": {
+   "calls": 4,
+   "prompt_bytes": 112468,
+   "output_bytes": 12595
+  },
+  "grok": {
+   "calls": 6,
+   "prompt_bytes": 219193,
+   "output_bytes": 7083
+  }
+ },
+ "result": {
+  "exit_code": 0,
+  "built": null,
+  "tests_ok": null,
+  "verdict": null,
+  "fix_loops_used": 0
+ },
+ "frozen": [
+  {
+   "file": "chunk-0001.txt",
+   "upto": 1,
+   "bytes": 93,
+   "sha256": "28b880645310032947457a0e85600b2d05a84ca4616163f14a374918843fad16",
+   "compacted": 0
+  },
+  {
+   "file": "chunk-0002.txt",
+   "upto": 6,
+   "bytes": 14623,
+   "sha256": "33a92288a882e3fe9fb0a894c7ab4aca2f018f0d1504d813c6456526b9897b1b",
+   "compacted": 0
+  },
+  {
+   "file": "chunk-0003.txt",
+   "upto": 12,
+   "bytes": 11815,
+   "sha256": "7586435d0ca591ceb8da39d2fd9551138c8cf2b7210c8d30fc31f7947a5fc76a",
+   "compacted": 0
+  }
+ ],
+ "frozen_files": {
+  "root": "<WORK>/project",
+  "text": "Project root: <WORK>/project\nProject profile: languages: Python; tests folder/files: none found; BOARD.md: no; git: no\nFiles:\n  README.md\n  kvstore/__init__.py\n  kvstore/cache.py\n  kvstore/retry.py\n  kvstore/server.py\n  kvstore/store.py"
+ },
+ "schema": 1,
+ "dtv8_version": "5.0.0-dev",
+ "updated": "2026-12-29T06:23:15"
+}
