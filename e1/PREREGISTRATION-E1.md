@@ -1,6 +1,6 @@
 # Study E1 pre-registration: does encoding frozen debate history save time or tokens in a live team?
 
-Written and pushed BEFORE any counted run (git history of this file is the timestamp). Code: dtv8 commit 7cdfbb9 (private repo; the code paths used are described in the report), d8lang commit 946f53b (public).
+Written and pushed BEFORE any counted run (git history of this file is the timestamp). Code: dtv8 commit 7cdfbb9 (private repo; the code paths used are described in the report), d8lang commit 946f53b (public). Restarted 2026-12-29 with d8lang 348a757 and lang_max_ratio=1.0 (see "Changes after registration": v2).
 Design chosen by a three-model review (Claude, Grok, Gemini), recorded in the dtv8 repository
 (debate/trio-b3-20261228.md).
 
@@ -67,3 +67,21 @@ calls, which can hide small effects at n = 6.
   This gate was not named in the arm definitions above. In T1 terse it failed (sonnet terse median 0.90), so that run
   read English only (0 encodings) plus the probe calls. Runs are kept and analysed as registered (intention to treat);
   the report will also list, per run, whether compression was actually on.
+- 2026-12-29 01:31 (observation, no change): T1 d8 also ran uncompressed: the encoder's start probe failed the D8
+  line-grammar check (unknown_act). So all three T1 runs read English history. In T1 d8 the deepseek key was at its
+  provider limit (until about 01:56) and one probe call to it was skipped; deepseek still spoke in all 4 rounds.
+- 2026-12-29 01:47 STUDY STOPPED AND RESTARTED (protocol v2), decided by the experimenter (Murat: "restart with
+  changes") BEFORE any quality judging and before any analysis of the counted runs. Reason: in all three T1 runs
+  compression never switched on (terse: start-probe ratio gate 0.90 > 0.85; d8: probe line-grammar failure), so the
+  study as registered would compare English with English. Stopped: T1 english, T1 terse, T1 d8 (complete) and
+  T2 terse (killed mid-run at 01:47). All four are listed as "aborted v1" in the report; their data are kept
+  (results-aborted-v1-20261229/) but excluded from the analysis. Changes for v2:
+  1. d8lang 946f53b -> 348a757: code between ``` fences is verbatim (not grammar-checked); a recommend/ask line
+     counts as keeping an advice "should"; rejected candidates are stored for analysis. Both from pilot-2 data.
+     Live check before restart (sonnet, 3 fixtures x 2, D8v1.1): d8 6/6 pass (ratios 0.75-0.89), terse 6/6 pass
+     (0.83-0.97).
+  2. Both compressed arms run with lang_max_ratio=1.0: the start probe still requires every fixture rewrite to pass
+     all checks, but no longer a median ratio <= 0.85 (the ~300-byte fixtures shrink less than real 2-3 KB turns).
+     Every real turn must still come out shorter than its English source or it stays English.
+  dtv8 stays at 7cdfbb9. Tasks, roster, order, endpoints, analysis and gain rule are unchanged. All 18 runs are
+  re-run from the start.

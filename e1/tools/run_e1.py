@@ -14,8 +14,10 @@ E1 = Path(__file__).resolve().parents[1]
 ROSTER = ["grok", "grok-4.6", "sonnet", "gemini", "deepseek"]           # leader: grok (dtv8 config)
 ARMS = {
     "english": [],
-    "terse": ["--set", "lang_frozen=true", "--set", 'lang_frozen_form="terse"', "--set", 'lang_encoder="sonnet"'],
-    "d8": ["--set", "lang=true", "--set", "lang_frozen=true", "--set", 'lang_encoder="sonnet"'],
+    "terse": ["--set", "lang_frozen=true", "--set", 'lang_frozen_form="terse"', "--set", 'lang_encoder="sonnet"',
+              "--set", "lang_max_ratio=1.0"],   # v2 2026-12-29: no start ratio gate (each turn must still shrink)
+    "d8": ["--set", "lang=true", "--set", "lang_frozen=true", "--set", 'lang_encoder="sonnet"',
+           "--set", "lang_max_ratio=1.0"],
 }
 ORDER = ["english", "terse", "d8"]
 

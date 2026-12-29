@@ -3,3 +3,4 @@ __pycache__/
 
 # E1: raw run data is cleaned (tools/sanitize.py) before release
 e1/results/
+e1/results-aborted*/
