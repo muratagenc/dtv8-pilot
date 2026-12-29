@@ -50,7 +50,10 @@ def run(dtv8: Path, work: Path, task: dict, arm: str, out: Path, home: Path) -> 
     for n in new:
         src = home / "sessions" / n
         dst = raw / f"{task['id']}-{arm}-{n}"
-        shutil.copy2(src, dst)
+        if src.is_dir():
+            shutil.copytree(src, dst, dirs_exist_ok=True)     # the frozen chunks of the session
+        else:
+            shutil.copy2(src, dst)
         if n.endswith(".state.json"):
             try:
                 stats = json.loads(src.read_text()).get("stats", {})

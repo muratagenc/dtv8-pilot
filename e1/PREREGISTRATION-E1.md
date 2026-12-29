@@ -56,3 +56,9 @@ calls, which can hide small effects at n = 6.
 - Pilot 2 (T1, d8 arm, 23:34): all 5 members passed the read-back, encoder probe median 0.79; round 1 frozen with 4
   of 5 turns in D8 (one rejected by the hedge check, kept in English). Used only to check the pipeline and timing
   (about 18-20 minutes per run). Both pilots are listed in the report.
+
+## Changes after registration (logged as they happen)
+- 2026-12-29 00:02: run_e1.py crashed after pilot 2 while copying the session's frozen-chunk FOLDER (bookkeeping only;
+  the dtv8 run itself had finished: 26.7 min, 20 encodings, 15 accepted). Fixed (folders copied with copytree). The
+  first counted run (T1 english, started 00:01:05 by the same script) was stopped by the experimenter after 4 s,
+  before any member answered, and is restarted from the beginning; it is listed as aborted. No protocol change.
