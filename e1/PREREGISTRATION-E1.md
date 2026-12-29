@@ -62,3 +62,8 @@ calls, which can hide small effects at n = 6.
   the dtv8 run itself had finished: 26.7 min, 20 encodings, 15 accepted). Fixed (folders copied with copytree). The
   first counted run (T1 english, started 00:01:05 by the same script) was stopped by the experimenter after 4 s,
   before any member answered, and is restarted from the beginning; it is listed as aborted. No protocol change.
+- 2026-12-29 01:07 (observation, no change): the pinned dtv8 (7cdfbb9) also gates the encoder at session start: it must
+  rewrite 3 fixtures at a median of at most 0.85 of their English bytes, else compression stays off for the session.
+  This gate was not named in the arm definitions above. In T1 terse it failed (sonnet terse median 0.90), so that run
+  read English only (0 encodings) plus the probe calls. Runs are kept and analysed as registered (intention to treat);
+  the report will also list, per run, whether compression was actually on.
