@@ -89,3 +89,7 @@ calls, which can hide small effects at n = 6.
   because e1/results/raw did not exist (results/ had been moved to results-aborted-v1). Bookkeeping only; the run's
   row was not written, so it is listed as "crashed (runner)" and T1 english is re-run once, as registered. Fixed:
   the runner creates results/raw with parents.
+- 2026-12-29 03:38 (v2, observation): T1 d8 ran uncompressed: the encoder's start probe failed the D8 line grammar
+  (unknown_act), although a 6/6 live check passed before the restart (so the failure is random). 03:40 decision by
+  Murat (option A): continue as registered, no further protocol changes. Every run reports whether compression was
+  on; the share of d8 sessions whose start probe fails is reported as a result on D8 reliability.
